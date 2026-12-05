@@ -76,6 +76,7 @@ export async function buildChatTools() {
         return teams.map(t => ({
           teamName: t.teamName,
           manager: t.manager,
+          userId: t.userId,
           record: `${t.roster.settings?.wins ?? 0}-${t.roster.settings?.losses ?? 0}`,
           pointsFor: Number((t.roster.settings?.fpts ?? 0) + (t.roster.settings?.fpts_decimal ?? 0) / 100),
         }));

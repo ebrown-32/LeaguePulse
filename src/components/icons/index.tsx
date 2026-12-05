@@ -1,219 +1,253 @@
 /**
- * The app's icon set, in one place.
+ * The app's icon set, in one place. Backed by Lucide (lucide.dev), in two registers:
  *
- * Backed by Phosphor, in two registers:
+ *   things    anything that names a thing: a page, a section, a stat, a post type. A 1.75 stroke,
+ *             a touch lighter than Lucide's default, so a nav or a card full of them reads as
+ *             refined rather than heavy.
+ *   controls  chevrons, close, arrows, plus and minus: Lucide's crisp 2 stroke.
  *
- *   duotone  for anything that names a thing: a page, a section, a stat, a
- *            post type. A full-weight outline over a soft tint of the same
- *            colour, which gives an icon presence at 12 to 20 pixels where a
- *            hairline outline reads as a placeholder.
- *   bold     for controls: chevrons, close, arrows, plus and minus. Chrome
- *            should be crisp and quiet, and a tinted chevron is noise.
+ * Exported under the names the app already uses, so a restyle is an edit to this file rather than
+ * to the hundred that import it. Icons size to the text around them (1em) unless a class or `size`
+ * says otherwise.
  *
- * Exported under the names the app already used (lucide's, plus a few
- * heroicons), so swapping the library touched import lines only, and so that
- * the next restyle is an edit to this file rather than to fifty.
+ * `weight` (kept from the previous set) adjusts one icon: 'fill' fills it, as a liked heart is;
+ * 'bold' and 'light' move the stroke.
  *
- * Every icon takes `weight` to override its register, which is how a liked
- * heart becomes a filled one.
+ * Lucide has no football, helmet or stadium, and no brand marks since 1.0: those few are drawn here
+ * on Lucide's own grid (24 units, round caps and joins) so they sit beside the rest.
  */
 
-import { forwardRef, type ComponentType } from 'react';
-import type { IconProps as PhosphorProps, IconWeight } from '@phosphor-icons/react';
+import { forwardRef, type ComponentType, type SVGProps } from 'react';
+import type { LucideIcon, LucideProps } from 'lucide-react';
 import {
-  Pulse, Warning, ArrowDown as PArrowDown, ArrowLeft as PArrowLeft, ArrowsLeftRight,
-  ArrowRight as PArrowRight, ArrowUp as PArrowUp, ArrowUpRight as PArrowUpRight,
-  ChartBar, BookOpenText, CalendarDots, Check as PCheck, CaretDown, CaretLeft, CaretRight,
-  ClipboardText, ListChecks, Clock as PClock, Cloud as PCloud, CloudFog as PCloudFog,
-  CloudLightning as PCloudLightning, CloudRain as PCloudRain, CloudSnow as PCloudSnow,
-  Copy as PCopy, ArrowElbowDownLeft, Database as PDatabase, Drop, Eraser as PEraser,
-  ArrowSquareOut, Funnel, Fire, Flask, Gavel as PGavel, GitBranch as PGitBranch,
-  GithubLogo, DotsSixVertical, Heart as PHeart, House, Info as PInfo, Stack, SquaresFour,
-  ChartLine, ListNumbers, Lock as PLock, ArrowsOut, Megaphone as PMegaphone, List,
-  ChatCircle, ArrowsIn, Minus as PMinus, Moon as PMoon, CursorClick, Newspaper as PNewspaper, Camera as PCamera,
-  Plus as PPlus, Broadcast, Receipt as PReceipt, ArrowsClockwise, Repeat, RocketLaunch,
-  ArrowCounterClockwise, Scales, Scroll as PScroll, MagnifyingGlass, GearSix, ShareNetwork,
-  ShieldCheck as PShieldCheck, TShirt, Shuffle as PShuffle, SlidersHorizontal as PSliders,
-  Couch, Sparkle, Star as PStar, Sun as PSun, Sword as PSword, Target as PTarget,
-  Thermometer as PThermometer, Ticket as PTicket, Trash, TrendDown, TrendUp, Trophy as PTrophy,
-  UploadSimple, User as PUser, UserPlus as PUserPlus, Users as PUsers, Wind as PWind, X as PX,
-  Lightning, Eye, WarningCircle, FootballHelmet, Football, Crown, Handshake, Fire as PFire,
-  CheckCircle, Lightbulb, DownloadSimple, FileCsv, FileXls, BracketsCurly, PencilSimple, Tag as PTag,
-  BeerStein, Smiley, SidebarSimple, Headphones as PHeadphones, SpeakerHigh, SpeakerSlash, Play as PPlay, Pause as PPause, Vibrate as PVibrate, MusicNotes, HandPointing,
-} from '@phosphor-icons/react/dist/ssr';
+  Activity as LActivity, TriangleAlert, ChartColumn, BookOpenText, CalendarDays as LCalendarDays,
+  ClipboardCheck as LClipboardCheck, ClipboardList as LClipboardList, Clock as LClock, Cloud as LCloud,
+  CloudFog as LCloudFog, CloudLightning as LCloudLightning, CloudRain as LCloudRain, CloudSnow as LCloudSnow,
+  Database as LDatabase, Droplets as LDroplets, Flame as LFlame, FlaskConical as LFlaskConical, Gavel as LGavel,
+  GitBranch as LGitBranch, Heart as LHeart, House, Info as LInfo, Layers as LLayers, LayoutDashboard as LLayoutDashboard,
+  ChartLine, ListOrdered as LListOrdered, Lock as LLock, Megaphone as LMegaphone, MessageCircle as LMessageCircle,
+  MousePointerClick as LMousePointerClick, Newspaper as LNewspaper, Camera as LCamera, Radio as LRadio,
+  Receipt as LReceipt, Rocket as LRocket, Scale as LScale, ScrollText, ShieldCheck as LShieldCheck, Shirt as LShirt,
+  Shuffle as LShuffle, Sofa as LSofa, Sparkles as LSparkles, Star as LStar, Sword as LSword, Swords as LSwords,
+  Target as LTarget, Thermometer as LThermometer, Tag as LTag, Ticket as LTicket, TrendingDown as LTrendingDown,
+  TrendingUp as LTrendingUp, Trophy as LTrophy, FileSpreadsheet, FileBraces, User as LUser, UserPlus as LUserPlus,
+  Users as LUsers, Wind as LWind, Zap as LZap, Crown, Beer as LBeer, Smile as LSmile, Handshake, Lightbulb,
+  BadgeCheck, ArrowDown as LArrowDown, Download as LDownload, Pencil as LPencil, ArrowLeft as LArrowLeft,
+  ArrowLeftRight as LArrowLeftRight, ArrowRight as LArrowRight, ArrowRightLeft as LArrowRightLeft, ArrowUp as LArrowUp,
+  ArrowUpRight as LArrowUpRight, Check as LCheck, ChevronDown as LChevronDown, ChevronLeft as LChevronLeft,
+  ChevronRight as LChevronRight, Copy as LCopy, CornerDownLeft as LCornerDownLeft, Eraser as LEraser,
+  ExternalLink as LExternalLink, Funnel, GripVertical, Maximize2 as LMaximize2, Menu as LMenu, Minimize2 as LMinimize2,
+  Minus as LMinus, Moon as LMoon, Plus as LPlus, RefreshCw as LRefreshCw, Repeat2 as LRepeat2, RotateCcw as LRotateCcw,
+  Search as LSearch, PanelLeft, Vibrate as LVibrate, Music as LMusic, Headphones as LHeadphones, Pointer as LPointer,
+  Play as LPlay, Pause as LPause, Volume2 as LVolume2, VolumeX as LVolumeX, Settings as LSettings, Share2 as LShare2,
+  SlidersHorizontal as LSlidersHorizontal, Sun as LSun, Trash2 as LTrash2, Upload as LUpload, X as LX,
+  CircleAlert, Eye,
+} from 'lucide-react';
 
-export type IconProps = Omit<PhosphorProps, 'ref'> & { weight?: IconWeight };
+export type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
+export type IconProps = Omit<LucideProps, 'ref'> & { weight?: IconWeight };
 export type Icon = ComponentType<IconProps>;
 
-function make(Glyph: ComponentType<PhosphorProps>, register: IconWeight, name: string): Icon {
-  const C = forwardRef<SVGSVGElement, IconProps>(({ weight, ...props }, ref) => (
-    <Glyph ref={ref} weight={weight ?? register} aria-hidden={props['aria-label'] ? undefined : true} {...props} />
-  ));
+const THING = 1.75;
+const CONTROL = 2;
+const STROKE: Record<Exclude<IconWeight, 'fill' | 'duotone'>, number> = { thin: 1.25, light: 1.5, regular: 2, bold: 2.5 };
+
+/** The props an icon renders with: its register's stroke, a weight's adjustment, sized to the text. */
+function resolve(register: number, { weight, size = '1em', strokeWidth, fill, ...props }: IconProps) {
+  const filled = weight === 'fill';
+  return {
+    size,
+    strokeWidth: strokeWidth ?? (weight && weight !== 'fill' && weight !== 'duotone' ? STROKE[weight] : register),
+    fill: fill ?? (filled ? 'currentColor' : 'none'),
+    'aria-hidden': props['aria-label'] ? undefined : true,
+    ...props,
+  };
+}
+
+function make(Glyph: LucideIcon, register: number, name: string, base: Partial<IconProps> = {}): Icon {
+  const C = forwardRef<SVGSVGElement, IconProps>((props, ref) => <Glyph ref={ref} {...resolve(register, { ...base, ...props })} />);
   C.displayName = name;
   return C as unknown as Icon;
 }
 
-const duo = (g: ComponentType<PhosphorProps>, n: string) => make(g, 'duotone', n);
-const bold = (g: ComponentType<PhosphorProps>, n: string) => make(g, 'bold', n);
+const thing = (g: LucideIcon, n: string) => make(g, THING, n);
+const control = (g: LucideIcon, n: string) => make(g, CONTROL, n);
+
+/** An icon of our own, drawn on Lucide's grid with Lucide's conventions. */
+function drawn(name: string, register: number, body: React.ReactNode): Icon {
+  const C = forwardRef<SVGSVGElement, IconProps>((p, ref) => {
+    const { size, strokeWidth, fill, color, absoluteStrokeWidth: _a, ...rest } = resolve(register, p) as IconProps & { size: string | number };
+    return (
+      <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={size} height={size} fill={fill as string}
+        stroke={color ?? 'currentColor'} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+        {...(rest as SVGProps<SVGSVGElement>)}>
+        {body}
+      </svg>
+    );
+  });
+  C.displayName = name;
+  return C as unknown as Icon;
+}
 
 // ── Things: pages, sections, stats, post types ───────────────────────────────
-export const Activity        = duo(Pulse, 'Activity');
-export const AlertTriangle   = duo(Warning, 'AlertTriangle');
-export const BarChart3       = duo(ChartBar, 'BarChart3');
-export const BookOpen        = duo(BookOpenText, 'BookOpen');
-export const CalendarDays    = duo(CalendarDots, 'CalendarDays');
-export const ClipboardCheck  = duo(ListChecks, 'ClipboardCheck');
-export const ClipboardList   = duo(ClipboardText, 'ClipboardList');
-export const Clock           = duo(PClock, 'Clock');
-export const Cloud           = duo(PCloud, 'Cloud');
-export const CloudFog        = duo(PCloudFog, 'CloudFog');
-export const CloudLightning  = duo(PCloudLightning, 'CloudLightning');
-export const CloudRain       = duo(PCloudRain, 'CloudRain');
-export const CloudSnow       = duo(PCloudSnow, 'CloudSnow');
-export const Database        = duo(PDatabase, 'Database');
-export const Droplets        = duo(Drop, 'Droplets');
-export const Flame           = duo(Fire, 'Flame');
-export const FlaskConical    = duo(Flask, 'FlaskConical');
-export const Gavel           = duo(PGavel, 'Gavel');
-export const GitBranch       = duo(PGitBranch, 'GitBranch');
-export const Heart           = bold(PHeart, 'Heart');
-export const Home            = duo(House, 'Home');
-export const Info            = duo(PInfo, 'Info');
-export const Layers          = duo(Stack, 'Layers');
-export const LayoutDashboard = duo(SquaresFour, 'LayoutDashboard');
-export const LineChart       = duo(ChartLine, 'LineChart');
-export const ListOrdered     = duo(ListNumbers, 'ListOrdered');
-export const Lock            = duo(PLock, 'Lock');
-export const Megaphone       = duo(PMegaphone, 'Megaphone');
-export const MessageCircle   = duo(ChatCircle, 'MessageCircle');
-export const MousePointerClick = duo(CursorClick, 'MousePointerClick');
-export const Newspaper       = duo(PNewspaper, 'Newspaper');
-export const Camera          = duo(PCamera, 'Camera');
-export const Radio           = duo(Broadcast, 'Radio');
-export const Receipt         = duo(PReceipt, 'Receipt');
-export const Rocket          = duo(RocketLaunch, 'Rocket');
-export const Scale           = duo(Scales, 'Scale');
-export const Scroll          = duo(PScroll, 'Scroll');
-export const ShieldCheck     = duo(PShieldCheck, 'ShieldCheck');
-export const Shirt           = duo(TShirt, 'Shirt');
-export const Shuffle         = duo(PShuffle, 'Shuffle');
-export const Sofa            = duo(Couch, 'Sofa');
-export const Sparkles        = duo(Sparkle, 'Sparkles');
-export const Star            = duo(PStar, 'Star');
-export const Sword           = duo(PSword, 'Sword');
-// Lucide's crossed swords. Phosphor has no pair, and a helmet says "matchup"
-// in football better than any weapon did.
-export const Swords          = duo(FootballHelmet, 'Swords');
-export const Target          = duo(PTarget, 'Target');
-export const Thermometer     = duo(PThermometer, 'Thermometer');
-export const Tag             = duo(PTag, 'Tag');
-export const Ticket          = duo(PTicket, 'Ticket');
-export const TrendingDown    = duo(TrendDown, 'TrendingDown');
-export const TrendingUp      = duo(TrendUp, 'TrendingUp');
-export const Trophy          = duo(PTrophy, 'Trophy');
-export const FileCsvIcon     = duo(FileCsv, 'FileCsv');
-export const FileExcel       = duo(FileXls, 'FileExcel');
-export const FileJson        = duo(BracketsCurly, 'FileJson');
-export const User            = duo(PUser, 'User');
-export const UserPlus        = duo(PUserPlus, 'UserPlus');
-export const Users           = duo(PUsers, 'Users');
-export const Wind            = duo(PWind, 'Wind');
-export const Zap             = duo(Lightning, 'Zap');
+export const Activity        = thing(LActivity, 'Activity');
+export const AlertTriangle   = thing(TriangleAlert, 'AlertTriangle');
+export const BarChart3       = thing(ChartColumn, 'BarChart3');
+export const BookOpen        = thing(BookOpenText, 'BookOpen');
+export const CalendarDays    = thing(LCalendarDays, 'CalendarDays');
+export const ClipboardCheck  = thing(LClipboardCheck, 'ClipboardCheck');
+export const ClipboardList   = thing(LClipboardList, 'ClipboardList');
+export const Clock           = thing(LClock, 'Clock');
+export const Cloud           = thing(LCloud, 'Cloud');
+export const CloudFog        = thing(LCloudFog, 'CloudFog');
+export const CloudLightning  = thing(LCloudLightning, 'CloudLightning');
+export const CloudRain       = thing(LCloudRain, 'CloudRain');
+export const CloudSnow       = thing(LCloudSnow, 'CloudSnow');
+export const Database        = thing(LDatabase, 'Database');
+export const Droplets        = thing(LDroplets, 'Droplets');
+export const Flame           = thing(LFlame, 'Flame');
+export const FlaskConical    = thing(LFlaskConical, 'FlaskConical');
+export const Gavel           = thing(LGavel, 'Gavel');
+export const GitBranch       = thing(LGitBranch, 'GitBranch');
+export const Heart           = control(LHeart, 'Heart');
+export const Home            = thing(House, 'Home');
+export const Info            = thing(LInfo, 'Info');
+export const Layers          = thing(LLayers, 'Layers');
+export const LayoutDashboard = thing(LLayoutDashboard, 'LayoutDashboard');
+export const LineChart       = thing(ChartLine, 'LineChart');
+export const ListOrdered     = thing(LListOrdered, 'ListOrdered');
+export const Lock            = thing(LLock, 'Lock');
+export const Megaphone       = thing(LMegaphone, 'Megaphone');
+export const MessageCircle   = thing(LMessageCircle, 'MessageCircle');
+export const MousePointerClick = thing(LMousePointerClick, 'MousePointerClick');
+export const Newspaper       = thing(LNewspaper, 'Newspaper');
+export const Camera          = thing(LCamera, 'Camera');
+export const Radio           = thing(LRadio, 'Radio');
+export const Receipt         = thing(LReceipt, 'Receipt');
+export const Rocket          = thing(LRocket, 'Rocket');
+export const Scale           = thing(LScale, 'Scale');
+export const Scroll          = thing(ScrollText, 'Scroll');
+export const ShieldCheck     = thing(LShieldCheck, 'ShieldCheck');
+export const Shirt           = thing(LShirt, 'Shirt');
+export const Shuffle         = thing(LShuffle, 'Shuffle');
+export const Sofa            = thing(LSofa, 'Sofa');
+export const Sparkles        = thing(LSparkles, 'Sparkles');
+export const Star            = thing(LStar, 'Star');
+export const Sword           = thing(LSword, 'Sword');
+export const Swords          = thing(LSwords, 'Swords');
+export const Target          = thing(LTarget, 'Target');
+export const Thermometer     = thing(LThermometer, 'Thermometer');
+export const Tag             = thing(LTag, 'Tag');
+export const Ticket          = thing(LTicket, 'Ticket');
+export const TrendingDown    = thing(LTrendingDown, 'TrendingDown');
+export const TrendingUp      = thing(LTrendingUp, 'TrendingUp');
+export const Trophy          = thing(LTrophy, 'Trophy');
+export const FileCsvIcon     = thing(FileSpreadsheet, 'FileCsv');
+export const FileExcel       = thing(FileSpreadsheet, 'FileExcel');
+export const FileJson        = thing(FileBraces, 'FileJson');
+export const User            = thing(LUser, 'User');
+export const UserPlus        = thing(LUserPlus, 'UserPlus');
+export const Users           = thing(LUsers, 'Users');
+export const Wind            = thing(LWind, 'Wind');
+export const Zap             = thing(LZap, 'Zap');
+export const CrownIcon       = thing(Crown, 'CrownIcon');
+export const Beer            = thing(LBeer, 'Beer');
+export const Smile           = thing(LSmile, 'Smile');
+export const Rivalry         = thing(Handshake, 'Rivalry');
+export const Idea            = thing(Lightbulb, 'Idea');
+export const Verified        = thing(BadgeCheck, 'Verified');
 
-// New, for features the old set had nothing for.
-export const Helmet          = duo(FootballHelmet, 'Helmet');
-export const Ball            = duo(Football, 'Ball');
-export const CrownIcon       = duo(Crown, 'CrownIcon');
-export const Beer            = duo(BeerStein, 'Beer');
-export const Smile           = duo(Smiley, 'Smile');
+/** A football helmet, facing right: the shell, its ear hole, a stripe, and the face mask. */
+export const Helmet = drawn('Helmet', THING, <>
+  <path d="M3.5 15.5a8.5 8.5 0 0 1 17.3-3.5H13l-1.4 5.5H5.6a2.1 2.1 0 0 1-2.1-2Z" />
+  <path d="M13.6 14.6h7.4" />
+  <path d="M16.6 12v5.5" />
+  <path d="M21 12v2.6a3 3 0 0 1-3 2.9h-6" />
+  <circle cx="8.4" cy="13" r="1.3" />
+</>);
 
-/**
- * A stadium: Phosphor has none, so it is drawn here on Phosphor's own grid
- * (256 units, 16-unit round strokes, a 20% tint for duotone) to sit beside
- * the rest of the set. The bowl, its seating sections, the field, and two
- * pennants flying from the back rim.
- */
-const STROKE: Record<IconWeight, number> = { thin: 8, light: 12, regular: 16, bold: 24, fill: 16, duotone: 16 };
-export const Stadium: Icon = forwardRef<SVGSVGElement, IconProps>(({ weight = 'duotone', size = '1em', color = 'currentColor', mirrored, children, ...props }, ref) => {
-  const tint = weight === 'fill' ? 1 : weight === 'duotone' ? 0.2 : 0;
-  return (
-    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width={size} height={size} fill="none"
-      stroke={color} strokeWidth={STROKE[weight]} strokeLinecap="round" strokeLinejoin="round"
-      transform={mirrored ? 'scale(-1, 1)' : undefined} aria-hidden={props['aria-label'] ? undefined : true} {...(props as React.SVGProps<SVGSVGElement>)}>
-      {children}
-      {tint > 0 && <path d="M24 128v48c0 22.1 46.6 40 104 40s104-17.9 104-40v-48" fill={color} fillOpacity={tint} stroke="none" />}
-      {tint > 0 && weight === 'duotone' && <ellipse cx="128" cy="130" rx="52" ry="16" fill={color} fillOpacity={tint} stroke="none" />}
-      <ellipse cx="128" cy="128" rx="104" ry="40" />
-      <path d="M24 128v48c0 22.1 46.6 40 104 40s104-17.9 104-40v-48M80 162v48M176 162v48" />
-      <path d="M72 94V40l36 14-36 14M184 94V40l36 14-36 14" />
-    </svg>
-  );
-}) as unknown as Icon;
-(Stadium as { displayName?: string }).displayName = 'Stadium';
-export const Rivalry         = duo(Handshake, 'Rivalry');
-export const Idea            = duo(Lightbulb, 'Idea');
-export const Verified        = duo(CheckCircle, 'Verified');
+/** A football, on the diagonal, with its laces. */
+export const Ball = drawn('Ball', THING, <>
+  <path d="M20.3 3.7C14 2.6 7.2 5.4 4.6 11.7c-1 2.6-1.1 5.6-.9 8.6 3 .2 6 .1 8.6-.9 6.3-2.6 9.1-9.4 8-15.7Z" />
+  <path d="M9 15l6-6" />
+  <path d="M10 12l2 2" />
+  <path d="M12 10l2 2" />
+</>);
+
+/** A stadium: the bowl, the field inside it, two pennants flying from the back rim. */
+export const Stadium = drawn('Stadium', THING, <>
+  <ellipse cx="12" cy="12.5" rx="9" ry="3.5" />
+  <path d="M3 12.5V16c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5v-3.5" />
+  <path d="M7.5 18.8v-2.6M16.5 18.8v-2.6" />
+  <path d="M7 9.4V4l3.5 1.4L7 6.8" />
+  <path d="M17 9.4V4l3.5 1.4L17 6.8" />
+</>);
+
+/** GitHub's mark, as Lucide drew it before brand icons left the set. */
+export const GithubIcon = drawn('GithubIcon', CONTROL, <>
+  <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+  <path d="M9 18c-4.51 2-5-2-7-2" />
+</>);
 
 // ── Controls ─────────────────────────────────────────────────────────────────
-export const ArrowDown       = bold(PArrowDown, 'ArrowDown');
-export const Download        = bold(DownloadSimple, 'Download');
-export const Pencil          = bold(PencilSimple, 'Pencil');
-export const ArrowLeft       = bold(PArrowLeft, 'ArrowLeft');
-export const ArrowLeftRight  = bold(ArrowsLeftRight, 'ArrowLeftRight');
-export const ArrowRight      = bold(PArrowRight, 'ArrowRight');
-export const ArrowRightLeft  = bold(ArrowsLeftRight, 'ArrowRightLeft');
-export const ArrowUp         = bold(PArrowUp, 'ArrowUp');
-export const ArrowUpRight    = bold(PArrowUpRight, 'ArrowUpRight');
-export const Check           = bold(PCheck, 'Check');
-export const ChevronDown     = bold(CaretDown, 'ChevronDown');
-export const ChevronLeft     = bold(CaretLeft, 'ChevronLeft');
-export const ChevronRight    = bold(CaretRight, 'ChevronRight');
-export const Copy            = bold(PCopy, 'Copy');
-export const CornerDownLeft  = bold(ArrowElbowDownLeft, 'CornerDownLeft');
-export const Eraser          = bold(PEraser, 'Eraser');
-export const ExternalLink    = bold(ArrowSquareOut, 'ExternalLink');
-export const Filter          = bold(Funnel, 'Filter');
-export const GithubIcon      = bold(GithubLogo, 'GithubIcon');
-export const GripHorizontal  = bold(DotsSixVertical, 'GripHorizontal');
-export const Maximize2       = bold(ArrowsOut, 'Maximize2');
-export const Menu            = bold(List, 'Menu');
-export const Minimize2       = bold(ArrowsIn, 'Minimize2');
-export const Minus           = bold(PMinus, 'Minus');
-export const Moon            = bold(PMoon, 'Moon');
-export const Plus            = bold(PPlus, 'Plus');
-export const RefreshCw       = bold(ArrowsClockwise, 'RefreshCw');
-export const Repeat2         = bold(Repeat, 'Repeat2');
-export const RotateCcw       = bold(ArrowCounterClockwise, 'RotateCcw');
-export const Search          = bold(MagnifyingGlass, 'Search');
-export const Sidebar         = bold(SidebarSimple, 'Sidebar');
-export const Vibrate         = duo(PVibrate, 'Vibrate');
-export const Music           = duo(MusicNotes, 'Music');
-export const Headphones      = duo(PHeadphones, 'Headphones');
-export const Pointer         = duo(HandPointing, 'Pointer');
+export const ArrowDown       = control(LArrowDown, 'ArrowDown');
+export const Download        = control(LDownload, 'Download');
+export const Pencil          = control(LPencil, 'Pencil');
+export const ArrowLeft       = control(LArrowLeft, 'ArrowLeft');
+export const ArrowLeftRight  = control(LArrowLeftRight, 'ArrowLeftRight');
+export const ArrowRight      = control(LArrowRight, 'ArrowRight');
+export const ArrowRightLeft  = control(LArrowRightLeft, 'ArrowRightLeft');
+export const ArrowUp         = control(LArrowUp, 'ArrowUp');
+export const ArrowUpRight    = control(LArrowUpRight, 'ArrowUpRight');
+export const Check           = control(LCheck, 'Check');
+export const ChevronDown     = control(LChevronDown, 'ChevronDown');
+export const ChevronLeft     = control(LChevronLeft, 'ChevronLeft');
+export const ChevronRight    = control(LChevronRight, 'ChevronRight');
+export const Copy            = control(LCopy, 'Copy');
+export const CornerDownLeft  = control(LCornerDownLeft, 'CornerDownLeft');
+export const Eraser          = control(LEraser, 'Eraser');
+export const ExternalLink    = control(LExternalLink, 'ExternalLink');
+export const Filter          = control(Funnel, 'Filter');
+export const GripHorizontal  = control(GripVertical, 'GripHorizontal');
+export const Maximize2       = control(LMaximize2, 'Maximize2');
+export const Menu            = control(LMenu, 'Menu');
+export const Minimize2       = control(LMinimize2, 'Minimize2');
+export const Minus           = control(LMinus, 'Minus');
+export const Moon            = control(LMoon, 'Moon');
+export const Plus            = control(LPlus, 'Plus');
+export const RefreshCw       = control(LRefreshCw, 'RefreshCw');
+export const Repeat2         = control(LRepeat2, 'Repeat2');
+export const RotateCcw       = control(LRotateCcw, 'RotateCcw');
+export const Search          = control(LSearch, 'Search');
+export const Sidebar         = control(PanelLeft, 'Sidebar');
+export const Vibrate         = thing(LVibrate, 'Vibrate');
+export const Music           = thing(LMusic, 'Music');
+export const Headphones      = thing(LHeadphones, 'Headphones');
+export const Pointer         = thing(LPointer, 'Pointer');
 /** Filled: a play button reads as one only when solid. */
-export const Play            = make(PPlay, 'fill', 'Play');
-export const Pause           = make(PPause, 'fill', 'Pause');
-export const Volume2         = bold(SpeakerHigh, 'Volume2');
-export const VolumeX         = bold(SpeakerSlash, 'VolumeX');
-export const Settings        = bold(GearSix, 'Settings');
-export const Share2          = bold(ShareNetwork, 'Share2');
-export const SlidersHorizontal = bold(PSliders, 'SlidersHorizontal');
-export const Sun             = bold(PSun, 'Sun');
-export const Trash2          = bold(Trash, 'Trash2');
-export const Upload          = bold(UploadSimple, 'Upload');
-export const X               = bold(PX, 'X');
+export const Play            = make(LPlay, CONTROL, 'Play', { weight: 'fill' });
+export const Pause           = make(LPause, CONTROL, 'Pause', { weight: 'fill' });
+export const Volume2         = control(LVolume2, 'Volume2');
+export const VolumeX         = control(LVolumeX, 'VolumeX');
+export const Settings        = control(LSettings, 'Settings');
+export const Share2          = control(LShare2, 'Share2');
+export const SlidersHorizontal = control(LSlidersHorizontal, 'SlidersHorizontal');
+export const Sun             = control(LSun, 'Sun');
+export const Trash2          = control(LTrash2, 'Trash2');
+export const Upload          = control(LUpload, 'Upload');
+export const X               = control(LX, 'X');
 
-// ── Heroicons names, still used by a few older views ─────────────────────────
-export const ArrowPathIcon         = bold(ArrowsClockwise, 'ArrowPathIcon');
+// ── Older names, still used by a few views ───────────────────────────────────
+export const ArrowPathIcon         = control(LRefreshCw, 'ArrowPathIcon');
 export const ArrowTrendingDownIcon = TrendingDown;
 export const ArrowTrendingUpIcon   = TrendingUp;
 export const BoltIcon              = Zap;
 export const ChartBarIcon          = BarChart3;
 export const CheckIcon             = Check;
-export const ExclamationCircleIcon = duo(WarningCircle, 'ExclamationCircleIcon');
-export const EyeIcon               = duo(Eye, 'EyeIcon');
-export const FireIcon              = duo(PFire, 'FireIcon');
-export const HeartIcon             = duo(PHeart, 'HeartIcon');
+export const ExclamationCircleIcon = thing(CircleAlert, 'ExclamationCircleIcon');
+export const EyeIcon               = thing(Eye, 'EyeIcon');
+export const FireIcon              = Flame;
+export const HeartIcon             = thing(LHeart, 'HeartIcon');
 export const LockClosedIcon        = Lock;
 export const StarIcon              = Star;
 export const TrophyIcon            = Trophy;

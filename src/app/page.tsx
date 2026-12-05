@@ -388,7 +388,7 @@ export default function Home() {
       : null;
 
   const currentSeason = nflState?.season ?? league?.season ?? '';
-  const headerSubtitle = `Season ${currentSeason} · ${formatLeagueStatus(effectiveStatus)}`;
+  const headerSubtitle = `Season ${currentSeason}, ${formatLeagueStatus(effectiveStatus).toLowerCase()}`;
 
   return (
     <PageLayout

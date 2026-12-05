@@ -154,6 +154,12 @@ export const BACKDROP_SCENES: { id: string; label: string; background: Backgroun
   { id: 'clean', label: 'Clean', background: 'plain', backdrop: { glow: 'none', vignette: false, grain: false } },
 ];
 
+/** Where every league starts: the War room scene. */
+export const WAR_ROOM: { background: BackgroundStyle; backdrop: Backdrop } = (() => {
+  const s = BACKDROP_SCENES.find(x => x.id === 'war')!;
+  return { background: s.background, backdrop: { ...DEFAULT_BACKDROP, ...s.backdrop } };
+})();
+
 // ─── CSS ─────────────────────────────────────────────────────────────────
 
 const clamp = (n: unknown, lo: number, hi: number, d: number) => {
