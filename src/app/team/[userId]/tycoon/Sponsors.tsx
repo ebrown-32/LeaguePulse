@@ -24,6 +24,7 @@ import { Check, Lock, Star, X } from '@/components/icons';
 import { BRAND, LOYALTY_MAX, SLOT, SLOTS, STRUCTURE, WALK_LOSSES, namedStadium, projectDeal, termsOf, type Brand, type Deal, type Offer, type SlotId, type Structure } from '@/lib/tycoon/sponsors';
 import type { PastDeal } from '@/lib/tycoon/economy';
 import { Section } from '../Section';
+import { InfoTip } from '@/components/ui/Hint';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 export const usd = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(Math.abs(n) >= 1e7 ? 1 : 2)}M` : `$${Math.round(n / 1000).toLocaleString('en-US')}k`);
@@ -139,10 +140,11 @@ export function SponsorDesk({ books, scope, index, canManage, capacity, post, re
     <Section scope={scope} id="sponsors" icon={Star} title="Sponsorships" index={index} defaultOpen
       summary={`${sold} deal${sold === 1 ? '' : 's'} running${open ? `, ${open} slot${open === 1 ? '' : 's'} with offers` : ''}, ${usd(books.earned)} earned from sponsors`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-[13px] text-muted-foreground">
-          A home game here is worth <b className="text-foreground">{usd(books.value)}</b> to a sponsor today, and <b className="text-foreground">{TIER[books.tier].toLowerCase()}</b> brands are calling. Bigger ones call as the stadium, the crowd and the trophy case grow.
+        <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <b className="text-foreground">{usd(books.value)}</b> a home game, {TIER[books.tier].toLowerCase()} brands calling
+          <InfoTip>What a home game here is worth to a sponsor today. Bigger brands call as the stadium, the crowd and the trophy case grow.</InfoTip>
         </p>
-        <p className="text-[11.5px] text-muted-foreground">New offers {new Date(books.nextOffersAt).toLocaleDateString(undefined, { weekday: 'long' })}.</p>
+        <p className="text-[11.5px] text-muted-foreground">New offers {new Date(books.nextOffersAt).toLocaleDateString(undefined, { weekday: 'long' })}</p>
       </div>
       {error && <p className="mt-2 text-[12.5px] font-semibold text-red-600 dark:text-red-400">{error}</p>}
 
@@ -236,7 +238,7 @@ function OfferSheet({ slot, offers, form, busy, error, onClose, onSign, onPrevie
           <div>
             <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-muted-foreground">This week&apos;s offers</p>
             <h2 className="font-display text-[22px] font-black leading-tight">{s.name}</h2>
-            <p className="text-[12.5px] text-muted-foreground">{s.about} One deal a slot; a brand can only hold one.</p>
+            <p className="text-[12.5px] text-muted-foreground">{s.about}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>
         </header>
@@ -254,13 +256,12 @@ function OfferSheet({ slot, offers, form, busy, error, onClose, onSign, onPrevie
                 <p className="mt-2.5 text-[13.5px] font-semibold italic text-foreground">&ldquo;{brand.tagline}&rdquo;</p>
                 <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                   <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{TIER[brand.tier]} {brand.category.toLowerCase()}</span>
-                  {vibe && <span className={cn('rounded px-1.5 py-0.5', vibe.cls)} title={vibe.about}>{vibe.label}</span>}
+                  {vibe && <span className={cn('inline-flex items-center gap-1 rounded px-1.5 py-0.5', vibe.cls)}>{vibe.label}<InfoTip>{vibe.about}</InfoTip></span>}
                   <Stars n={o.loyalty} />
                 </p>
-                {vibe && <p className="mt-1.5 text-[11.5px] text-muted-foreground">{vibe.about}</p>}
 
                 <p className="mt-3 text-[12.5px] text-foreground"><b>{o.term} home games</b>{t.signing ? <>, <b>{usd(t.signing)}</b> on signing</> : ''}.</p>
-                {cl && <p className="mt-1 rounded-lg bg-amber-500/12 px-2.5 py-1.5 text-[11.5px] text-amber-800 dark:text-amber-300"><b>{cl.name}.</b> {cl.about}</p>}
+                {cl && <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-amber-500/12 px-2.5 py-1 text-[11.5px] font-bold text-amber-800 dark:text-amber-300">{cl.name}<InfoTip>{cl.about}</InfoTip></p>}
 
                 <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1" role="radiogroup" aria-label="How it pays">
                   {(Object.keys(STRUCTURE) as Structure[]).map(k => (
@@ -268,7 +269,6 @@ function OfferSheet({ slot, offers, form, busy, error, onClose, onSign, onPrevie
                       className={cn('rounded-lg px-1 py-1.5 text-[11.5px] font-bold transition-colors', st === k ? 'bg-card text-foreground shadow' : 'text-muted-foreground hover:text-foreground')}>{STRUCTURE[k].name}</button>
                   ))}
                 </div>
-                <p className="mt-1.5 text-[11.5px] text-muted-foreground">{STRUCTURE[st].blurb}</p>
                 <dl className="mt-2 space-y-1 text-[12.5px]">
                   {[['Every home game', t.base], ['Every win, home or away', t.win], ['Every sellout', t.sellout], ['A top-two score in the league', t.statement]].filter(([, v]) => v).map(([k, v]) => (
                     <div key={k as string} className="flex justify-between gap-2"><dt className="text-muted-foreground">{k}</dt><dd className="lp-num font-bold tabular-nums">{usd(v as number)}</dd></div>
@@ -276,9 +276,9 @@ function OfferSheet({ slot, offers, form, busy, error, onClose, onSign, onPrevie
                 </dl>
 
                 <div className="mt-3 rounded-xl border border-border p-2.5">
-                  <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Over the {o.term} games</p>
+                  <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Over the {o.term} games<InfoTip>At your win rate over the last eight ({Math.round(form.winRate * 100)}%).</InfoTip></p>
                   <p className="lp-num mt-0.5 text-[22px] font-black leading-none text-foreground">{usd(likely)}</p>
-                  <p className="mt-1 text-[11.5px] text-muted-foreground">if you keep winning {Math.round(form.winRate * 100)}% of the time, as over your last eight. Lose out: <b className="text-foreground">{usd(low)}</b>. Win out: <b className="text-foreground">{usd(high)}</b>.</p>
+                  <p className="mt-1 text-[11.5px] text-muted-foreground">Lose out <b className="text-foreground">{usd(low)}</b>, win out <b className="text-foreground">{usd(high)}</b></p>
                 </div>
 
                 <div className="mt-auto flex gap-2 pt-3.5">

@@ -82,6 +82,12 @@ export async function playFeed(opts: {
   limit?: number;
   /** A week's games other than this one's (a past week's scoreboard, for its highlights). */
   games?: LiveGame[];
+  /**
+   * For a past week: each player's NFL team that week (Sleeper codes), when it differs from today's.
+   * The player's game is found by it, and a player ESPN no longer lists (retired, or long gone) is
+   * matched by Sleeper's own ESPN id.
+   */
+  teamThen?: Map<string, string>;
 }): Promise<FeedPlay[]> {
   const all = [...opts.mine, ...opts.theirs];
   if (!all.length) return [];
@@ -89,12 +95,20 @@ export async function playFeed(opts: {
   const side = new Map<string, 'mine' | 'theirs'>();
   for (const id of opts.mine) side.set(id, 'mine');
   for (const id of opts.theirs) if (!side.has(id)) side.set(id, 'theirs');
+  // A past week: anyone the crosswalk (today's ESPN rosters) doesn't know, by Sleeper's own ESPN id.
+  if (opts.teamThen) {
+    const dir = await getPlayersDirectory().catch(() => ({} as Record<string, any>));
+    for (const id of all) {
+      const e = dir[id]?.espn_id ? String(dir[id].espn_id) : null;
+      if (e && !xw.toEspn.has(id) && !xw.toSleeper.has(e)) { xw.toEspn.set(id, e); xw.toSleeper.set(e, id); }
+    }
+  }
   const espnIds = new Set(all.map(id => xw.toEspn.get(id)).filter((x): x is string => Boolean(x)));
 
   // Only games that have started and have one of these starters in them: nobody else's plays are
   // asked for. A game in progress is fetched again only on a new play (see espnPlays).
   const directory = await getPlayersDirectory().catch(() => ({} as Record<string, any>));
-  const teams = new Set(all.map(id => espnTeam(directory[id]?.team ?? (/^[A-Z]{2,3}$/.test(id) ? id : null))).filter((t): t is string => Boolean(t)));
+  const teams = new Set(all.map(id => espnTeam(opts.teamThen?.get(id) ?? directory[id]?.team ?? (/^[A-Z]{2,3}$/.test(id) ? id : null))).filter((t): t is string => Boolean(t)));
   const started = games.filter(g => g.state !== 'pre' && (teams.has(g.home.abbr) || teams.has(g.away.abbr)));
   const perGame = await Promise.all(started.map(async g => ({ g, plays: await espnPlays(g.id, g.state === 'in', g.lastPlayId) })));
 

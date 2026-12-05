@@ -72,7 +72,7 @@ function Counter({ value, suffix = '', format }: { value: number; suffix?: strin
 
 const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   start: CalendarDays, title: Trophy, build: Layers, sellout: Ticket, record: Megaphone, unrest: AlertTriangle, streak: Flame, milestone: Rocket, prices: Tag,
-  covered: Receipt, promo: Sparkles, pickem: Verified, sponsor: Sparkles,
+  covered: Receipt, promo: Sparkles, earning: Verified, sponsor: Sparkles,
 };
 
 /**

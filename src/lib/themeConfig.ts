@@ -3,6 +3,9 @@
  * Actual storage functions live in themeStorage.ts (server-only).
  */
 
+import { buildBackdropCss, DEFAULT_BACKDROP, type Backdrop, type BackgroundStyle } from './backdrop';
+export type { Backdrop, BackgroundStyle };
+
 export type FontPairKey =
   | 'bricolage-dm' | 'syne-dm'     | 'fraunces-outfit' | 'outfit'
   | 'anton-inter'  | 'bebas-inter' | 'oswald-roboto'
@@ -10,7 +13,6 @@ export type FontPairKey =
   | 'archivo-inter'| 'chakra-inter'    | 'sora-inter'   | 'dmserif-dm'
   | 'rubikmono-inter' | 'teko-inter'   | 'familjen-inter' | 'baskerville-inter';
 
-export type BackgroundStyle = 'grid' | 'particles' | 'plain';
 export type MotionLevel = 'full' | 'reduced';
 
 export type PaletteKey =
@@ -85,7 +87,9 @@ export interface ThemeConfig {
   primaryLLight: number;      // light mode accent lightness
   radiusRem:     number;      // e.g. 0, 0.25, 0.5, 0.75, 1
   fontPair:      FontPairKey;
-  background:    BackgroundStyle; // ambient grid behind content, or nothing
+  background:    BackgroundStyle; // the backdrop's pattern (lib/backdrop)
+  /** The rest of the backdrop: glow, photo, vignette, grain, strength. */
+  backdrop:      Backdrop;
   motion:        MotionLevel;     // page transitions + ambient drift
   logoUrl:       string | null;
   leagueName:    string | null;
@@ -828,6 +832,7 @@ export const DEFAULT_THEME: ThemeConfig = {
   radiusRem:     0.5,
   fontPair:      'bricolage-dm',
   background:    'grid',
+  backdrop:      DEFAULT_BACKDROP,
   motion:        'full',
   logoUrl:       null,
   leagueName:    null,
@@ -1082,6 +1087,12 @@ export function buildThemeCss(theme: ThemeConfig): string {
       ${surfaceVars(palette.dark, primaryDark)}
       ${txVars(theme.txColorsDark ?? DEFAULT_TX_DARK)}
     }
+    ${buildBackdropCss({
+      background: theme.background,
+      backdrop: theme.backdrop,
+      accent: { h: theme.primaryH, s: theme.primaryS },
+      accentLight: { h: theme.primaryHLight, s: theme.primarySLight },
+    })}
   `;
 }
 

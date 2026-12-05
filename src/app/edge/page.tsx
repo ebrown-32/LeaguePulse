@@ -14,7 +14,7 @@ export default async function EdgePage() {
   // The research (stats, usage, matchups, lineups) is for every site. What leagues like yours are
   // doing comes from the hosted product's market (lib/market/crawl), so that tab is hosted only.
   return (
-    <PageLayout title="The Edge" subtitle="Your league's research desk: every player in your scoring, the matchups, the lineup calls, and how every team stacks up." className="max-w-7xl">
+    <PageLayout title="The Edge" subtitle="Your league's research desk." className="max-w-7xl">
       <EdgeHub hosted={process.env.LP_HOSTED === '1'} />
     </PageLayout>
   );

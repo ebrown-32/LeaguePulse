@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { SectionHeader } from '@/components/ui/kit';
+import { InfoTip } from '@/components/ui/Hint';
 import { Activity, ArrowLeftRight, Target, TrendingDown, TrendingUp, Users } from '@/components/icons';
 import { initialsOf, playerPhoto } from '@/lib/playerPhoto';
 import { cn } from '@/lib/utils';
@@ -86,7 +87,7 @@ function VsField({ metrics }: { metrics: Metric[] }) {
 }
 
 function Waiver({ picks }: { picks: WaiverPick[] }) {
-  if (!picks.length) return <p className={cn(card, 'text-[13px] text-muted-foreground')}>Nothing the field rosters is sitting on your wire. Your league doesn&apos;t miss much.</p>;
+  if (!picks.length) return <p className={cn(card, 'text-[13px] text-muted-foreground')}>Nothing the field rosters is on your wire.</p>;
   return (
     <ul className={cn(card, 'divide-y divide-border p-0 sm:p-0')}>
       {picks.map(p => (
@@ -154,7 +155,7 @@ function ShiftList({ title, icon, items, noun, empty }: { title: string; icon: t
 }
 
 function Hits({ items }: { items: Hit[] }) {
-  if (!items.length) return <p className={cn(card, 'text-[13px] text-muted-foreground')}>No big games slipped past the field last week.</p>;
+  if (!items.length) return <p className={cn(card, 'text-[13px] text-muted-foreground')}>None last week.</p>;
   return (
     <ul className={cn(card, 'grid gap-x-6 gap-y-3 sm:grid-cols-2')}>
       {items.map(h => (
@@ -220,7 +221,7 @@ function Calls({ teams }: { teams: TeamCalls[] }) {
   const withCalls = teams.filter(t => t.calls.length);
   const [pick, setPick] = useState<number | null>(null);
   const team = useMemo(() => withCalls.find(t => t.rosterId === pick) ?? withCalls[0], [withCalls, pick]);
-  if (!withCalls.length) return <p className={cn(card, 'text-[13px] text-muted-foreground')}>Every lineup last week went with the field. A league of conformists.</p>;
+  if (!withCalls.length) return <p className={cn(card, 'text-[13px] text-muted-foreground')}>Every lineup last week went with the field.</p>;
   return (
     <div className={card}>
       <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
@@ -288,10 +289,8 @@ export default function EdgeView() {
     <div className="space-y-8">
       <div className={cn(card, 'flex flex-wrap items-center justify-between gap-3')}>
         <div className="min-w-0">
-          <p className="text-[13.5px] font-semibold">Compared with {f.leagues.toLocaleString()} Sleeper leagues: {f.label}</p>
-          <p className="text-[12px] text-muted-foreground">
-            Through week {f.week}, {f.season}.{!f.exact ? ` Not enough leagues match yours exactly (${edge.format}) yet, so this is the closest group.` : ''} Counts only, from public leagues; no names.
-          </p>
+          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold">Compared with {f.leagues.toLocaleString()} Sleeper leagues: {f.label}<InfoTip>{!f.exact ? `Not enough leagues match yours exactly (${edge.format}) yet, so this is the closest group. ` : ''}Counts only, from public leagues. No names.</InfoTip></p>
+          <p className="text-[12px] text-muted-foreground">Through week {f.week}, {f.season}.</p>
         </div>
         <span className="rounded-full bg-primary/10 px-3 py-1 text-[11.5px] font-bold text-primary">{edge.sampled.toLocaleString()} leagues sampled</span>
       </div>
@@ -304,8 +303,7 @@ export default function EdgeView() {
       )}
 
       <section className="space-y-3">
-        <SectionHeader icon={Target} title="Your waiver edge" meta={`Week ${f.week}`} />
-        <p className="text-[13px] text-muted-foreground">Players leagues like yours are starting, sitting unowned in yours.</p>
+        <SectionHeader icon={Target} title="Your waiver edge" meta={`Week ${f.week}`} info={<>Players leagues like yours are starting, sitting unowned in yours.</>} />
         <Waiver picks={edge.waiver ?? []} />
       </section>
 
@@ -320,8 +318,7 @@ export default function EdgeView() {
 
       {edge.lineups && (edge.lineups.risers.length > 0 || edge.lineups.fallers.length > 0) && (
         <section className="space-y-3">
-          <SectionHeader icon={TrendingUp} title="Lineups on the move" meta={`Week ${f.week} against week ${f.week - 1}`} />
-          <p className="text-[13px] text-muted-foreground">Whose share of the field&apos;s starting lineups changed most in a week: roles won and lost, before your league notices.</p>
+          <SectionHeader icon={TrendingUp} title="Lineups on the move" meta={`Week ${f.week} against week ${f.week - 1}`} info={<>Whose share of the field&apos;s starting lineups changed most in a week: roles won and lost, before your league notices.</>} />
           <div className="grid gap-3 lg:grid-cols-3">
             <ShiftList title="Into lineups" icon={TrendingUp} items={edge.lineups.risers} noun="start him" empty="Nobody jumped this week." />
             <ShiftList title="Out of lineups" icon={TrendingDown} items={edge.lineups.fallers} noun="start him" empty="Nobody fell out this week." />
@@ -332,16 +329,14 @@ export default function EdgeView() {
 
       {edge.hits && (
         <section className="space-y-3">
-          <SectionHeader icon={Activity} title="The games the field sat" meta={`Week ${f.week}`} />
-          <p className="text-[13px] text-muted-foreground">Big games from players most leagues like yours left on the bench. Somebody saw it coming.</p>
+          <SectionHeader icon={Activity} title="The games the field sat" meta={`Week ${f.week}`} info={<>Big games from players most leagues like yours left on the bench. Somebody saw it coming.</>} />
           <Hits items={edge.hits} />
         </section>
       )}
 
       {edge.draft && (
         <section className="space-y-3">
-          <SectionHeader icon={Target} title="The draft, graded" meta={`${edge.draft.drafts.toLocaleString()} drafts`} />
-          <p className="text-[13px] text-muted-foreground">Where the field drafted each player against where he ranks in points this season.</p>
+          <SectionHeader icon={Target} title="The draft, graded" meta={`${edge.draft.drafts.toLocaleString()} drafts`} info={<>Where the field drafted each player against where he ranks in points this season.</>} />
           <div className="grid gap-3 lg:grid-cols-2">
             <DraftList title="Steals" icon={TrendingUp} items={edge.draft.steals} steal />
             <DraftList title="Busts" icon={TrendingDown} items={edge.draft.busts} steal={false} />
@@ -351,24 +346,21 @@ export default function EdgeView() {
 
       {edge.trades && (
         <section className="space-y-3">
-          <SectionHeader icon={ArrowLeftRight} title="Trades in leagues like yours" meta="Last three weeks" />
-          <p className="text-[13px] text-muted-foreground">Real trades from the field, as they were made. Ones with a player rostered in your league come first: this is what he goes for.</p>
+          <SectionHeader icon={ArrowLeftRight} title="Trades in leagues like yours" meta="Last three weeks" info={<>Real trades from the field, as they were made. Ones with a player rostered in your league come first: this is what he goes for.</>} />
           <Trades items={edge.trades} />
         </section>
       )}
 
       <section className="space-y-3">
-        <SectionHeader icon={Users} title="Calls against the field" meta={`Week ${f.week}`} />
-        <p className="text-[13px] text-muted-foreground">Last week&apos;s lineup decisions that went against what leagues like yours did, and how they turned out.</p>
+        <SectionHeader icon={Users} title="Calls against the field" meta={`Week ${f.week}`} info={<>Last week&apos;s lineup decisions that went against what leagues like yours did, and how they turned out.</>} />
         <Calls teams={edge.calls ?? []} />
       </section>
 
       {edge.sample && edge.sample.length > 0 && (
         <section className="space-y-3">
-          <SectionHeader icon={Users} title="Who the field is" meta={`Week ${f.week}`} />
+          <SectionHeader icon={Users} title="Who the field is" meta={`Week ${f.week}`} info="The market's biggest groups of leagues this week. Yours is compared with the ones marked." />
           <div className={card}>
-            <p className="text-[13px] text-muted-foreground">The market&apos;s biggest groups of leagues this week. Yours is compared with the ones marked.</p>
-            <ul className="mt-3 space-y-2">
+            <ul className="space-y-2">
               {edge.sample.map(x => {
                 const top = Math.max(...edge.sample!.map(y => y.leagues));
                 return (

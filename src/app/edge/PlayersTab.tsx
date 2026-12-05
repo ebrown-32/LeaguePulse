@@ -10,6 +10,7 @@
 import { useMemo, useState } from 'react';
 import { Search } from '@/components/icons';
 import { cn } from '@/lib/utils';
+import { InfoTip } from '@/components/ui/Hint';
 import { expected, nextMatchup, STARTER_RANK, type Player, type Pos, type Profile } from '@/lib/edge/metrics';
 import { Face, InjuryTag, MatchupChip, OwnerTag, PosFilter, PosTag, Spark, Trend, card, inPos, n1, pct, useEdge } from './parts';
 
@@ -111,7 +112,8 @@ export default function PlayersTab({ only }: { only?: 'fa' }) {
             {r.teams.map(t => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}
           </select>
         )}
-        <span className="ml-auto text-[12px] text-muted-foreground">{rows.length} players, {r.scoring}, through week {r.through}</span>
+        <span className="ml-auto flex items-center gap-1.5 text-[12px] text-muted-foreground">{rows.length} players, {r.scoring}, through week {r.through}
+          <InfoTip side="bottom">From final NFL games, scored with this league&apos;s settings. Replacement level is the best player a league of {team.size} leaves unstarted.{r.field ? ` Rostered and started shares: ${r.field.leagues.toLocaleString('en-US')} leagues like yours, week ${r.field.week}.` : ''}</InfoTip></span>
       </div>
 
       <div className={cn(card, 'overflow-x-auto')}>
@@ -174,10 +176,6 @@ export default function PlayersTab({ only }: { only?: 'fa' }) {
           Show more ({rows.length - shown} left)
         </button>
       )}
-      <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-        Every number is from final NFL games, scored with this league&apos;s settings. {team.size} teams here, so replacement level is the best player a league this size leaves unstarted.
-        {r.field && <> Rostered and started shares are from {r.field.leagues.toLocaleString('en-US')} leagues like yours ({r.field.label}), week {r.field.week}.</>}
-      </p>
     </div>
   );
 }

@@ -139,45 +139,29 @@
     font-feature-settings: 'rlig' 1, 'calt' 1, 'ss01' 1;
   }
 
-  /* ── Ambient field ──────────────────────────────────────────────────────
-     One fixed, non-interactive layer: a fine 64px grid driven by the palette's
-     border token, masked so it fades out down the page. The accent-glow washes
-     that used to sit under it were removed — stacked radial gradients read as
-     noise against a flat palette.
+  /* ── Backdrop ───────────────────────────────────────────────────────────
+     What sits behind every page: one fixed, non-interactive stack the root
+     layout renders (.lp-bd), its layers off until the theme turns them on.
+     The theme's rules (lib/backdrop, via ThemeInjector) set each layer's look,
+     so the admin's Appearance preview is the real thing.
 
-     Toggled by the admin panel via data-bg / data-motion on <html>. */
+     Every layer is still. The old grid used to drift and breathe, which
+     repainted the whole screen every frame on every page: measured, about 95%
+     of an idle page's CPU and GPU work. */
 
-  body::after {
-    content: '';
+  .lp-bd {
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-image:
-      linear-gradient(to right,  hsl(var(--border) / 0.16) 1px, transparent 1px),
-      linear-gradient(to bottom, hsl(var(--border) / 0.16) 1px, transparent 1px);
-    background-size: 64px 64px;
-    /* Holds full strength through most of the viewport, then dissolves into
-       the ground near the bottom — a linear fade is predictable, where the
-       previous radial one collapsed to nothing a few hundred pixels in. */
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, hsl(0 0% 0% / 0.35) 82%, transparent 100%);
-            mask-image: linear-gradient(to bottom, #000 0%, #000 58%, hsl(0 0% 0% / 0.35) 82%, transparent 100%);
-    /* Held still. It used to drift and breathe, which repainted the whole
-       screen every frame on every page: measured, about 95% of an idle page's
-       CPU and GPU work, a steady drain on a laptop or phone battery for a
-       movement nobody noticed. Even an opacity-only breathe still cost the
-       screen a recomposite per frame. */
-    opacity: 0.75;
+    overflow: hidden;
   }
-
-  /* Light mode carries less — the grid competes with content on near-white. */
-  :root:not(.dark) body::after { opacity: 0.5; }
-
-  /* Admin-controlled: hide the field entirely, or keep it but hold it still. */
-  html[data-bg='plain'] body::after      { display: none; }
-  /* The particle field replaces the grid rather than layering over it; both
-     at once reads as clutter, and the canvas already carries its own lines. */
-  html[data-bg='particles'] body::after  { display: none; }
+  /* :where() keeps this at zero specificity, so the theme's rules switch layers on. */
+  :where(.lp-bd > div) {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
 
   /* Async content arriving above the viewport pushes what you are reading.
      Anchoring holds your place instead. */

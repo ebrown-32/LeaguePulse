@@ -9,6 +9,7 @@
  * versions; styling lives in the COMPONENT KIT block of globals.css.
  */
 
+import { InfoTip } from './Hint';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -52,9 +53,11 @@ export function IconChip({ icon: I, size = 'sm', tone = 'primary', className }: 
  * One component so every card on every page labels itself the same way, which
  * is most of what makes a set of pages feel like one product.
  */
-export function SectionHeader({ icon, title, meta, href, action, className }: {
+export function SectionHeader({ icon, title, meta, href, action, info, className }: {
   icon?: Icon;
   title: ReactNode;
+  /** What the section is, behind an info icon beside the title. */
+  info?: ReactNode;
   /** Quiet supporting text beside the title: a count, a week, a date. */
   meta?: ReactNode;
   /** Makes the whole right side a link with an arrow. */
@@ -69,6 +72,7 @@ export function SectionHeader({ icon, title, meta, href, action, className }: {
         <h2 className="truncate text-[11px] font-bold uppercase tracking-[0.14em] text-foreground">
           {title}
         </h2>
+        {info && <InfoTip>{info}</InfoTip>}
         {meta && (
           <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
             {meta}

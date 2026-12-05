@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import MatchupStadium from '@/components/matchup/MatchupStadium';
+import SwingPanel from '@/components/swing/SwingPanel';
 import { PageLayout } from '@/components/layout/PageLayout';
 import Avatar from '@/components/ui/Avatar';
 import { StatusPill, WinBar, SectionHeader } from '@/components/ui/kit';
@@ -148,6 +149,8 @@ export default function WatchView() {
             <span className="text-[11px] text-muted-foreground">Week {guide.week}</span>
             <button onClick={() => setPicking(true)} className="text-[11px] font-semibold text-primary">Not you?</button>
           </div>
+          {/* The swings: the same matchup as its win probability, play by play, and the alerts. */}
+          <SwingPanel season={guide.season} week={guide.week} a={guide.me.userId} b={guide.opponent.userId} alerts className="mt-4 border-t border-border pt-4" />
         </section>
       )}
 

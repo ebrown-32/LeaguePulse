@@ -169,6 +169,7 @@ export const CRONS = [
   { id: 'ai', label: 'AI desk', every: 24 * 60 },
   { id: 'fantasypros', label: 'FantasyPros rankings', every: 24 * 60 },
   { id: 'market', label: 'Sleeper market sample', every: 60 },
+  { id: 'swing', label: 'Swing alerts and swing history', every: 1 },
 ];
 
 export interface ProviderStats {

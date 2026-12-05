@@ -223,7 +223,38 @@ export const MIGRATIONS: ((t: Q) => string)[] = [
       id bigserial PRIMARY KEY,
       started_at timestamptz NOT NULL DEFAULT now(),
       finished_at timestamptz,
-      summary jsonb
+            summary jsonb
+    );
+  `,
+  // Swings (lib/live/swingServer): each finished matchup told as its win probability, kept once.
+  t => `
+    CREATE TABLE ${t('swing_stories')} (
+      site text NOT NULL,
+      season int NOT NULL,
+      week int NOT NULL,
+      matchup_id int NOT NULL,
+      host text NOT NULL,
+      guest text NOT NULL,
+      host_pts double precision NOT NULL,
+      guest_pts double precision NOT NULL,
+      winner text,
+      label text NOT NULL,
+      comeback double precision,
+      heartbreak double precision,
+      lead_changes int NOT NULL DEFAULT 0,
+      excitement int NOT NULL DEFAULT 0,
+      biggest double precision NOT NULL DEFAULT 0,
+      story jsonb NOT NULL,
+      built_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (site, season, week, matchup_id)
+    );
+    CREATE TABLE ${t('swing_weeks')} (
+      site text NOT NULL,
+      season int NOT NULL,
+      week int NOT NULL,
+      stories int NOT NULL DEFAULT 0,
+      built_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (site, season, week)
     );
   `,
 ];

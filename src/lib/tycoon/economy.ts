@@ -110,12 +110,12 @@ export interface GameReport {
   promo?: { id: PromoId; score: number };
 }
 
-export interface StoryEvent { at: number; kind: 'build' | 'sellout' | 'record' | 'unrest' | 'streak' | 'milestone' | 'prices' | 'start' | 'title' | 'covered' | 'promo' | 'pickem' | 'sponsor'; title: string; detail: string }
+export interface StoryEvent { at: number; kind: 'build' | 'sellout' | 'record' | 'unrest' | 'streak' | 'milestone' | 'prices' | 'start' | 'title' | 'covered' | 'promo' | 'earning' | 'sponsor'; title: string; detail: string }
 
 /** A sponsorship that's over: how it ended, and what it paid. Dollars. */
 export interface PastDeal { slot: SlotId; brand: string; structure: Structure; term: number; earned: number; wins: number; losses: number; endedAt: number; how: 'completed' | 'walked' | 'bought-out' }
 
-/** Money the franchise earns off the field (Pick'em winnings, lib/pickem): into the bank on the day, with its line in the story. */
+/** Money the franchise earns off the field: into the bank on the day, with its line in the story. */
 export interface Earning { at: number; vc: number; title: string; detail: string }
 
 export interface Day { at: number; vc: number; interest: number; merch: number; sponsors: number; upkeep: number }
@@ -422,7 +422,7 @@ export function simulate(o: {
    * see lib/demo/site). After the old front office's off-season, which keeps only a reserve.
    */
   grant?: { at: number; vc: number };
-  /** Off-field earnings (Pick'em), each on its day. */
+  /** Off-field earnings, each on its day. */
   earnings?: Earning[];
 }): EconomyState {
   const s = startingState();
@@ -450,7 +450,7 @@ export function simulate(o: {
       const e = earnings[ei++];
       if (e.vc <= 0) continue;
       move(s, e.vc, e.at);
-      tell(s, { at: e.at, kind: 'pickem', title: e.title, detail: e.detail });
+      tell(s, { at: e.at, kind: 'earning', title: e.title, detail: e.detail });
     }
     // Decisions made today, in order.
     while (di < decisions.length && decisions[di].at < end) {

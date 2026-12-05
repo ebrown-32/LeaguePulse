@@ -4,10 +4,11 @@ import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckIcon, ArrowPathIcon, LockClosedIcon, EyeIcon, ExclamationCircleIcon } from '@/components/icons';
-import type { ThemeConfig, FontPairKey, TxColors, PaletteKey, BackgroundStyle, MotionLevel } from '@/lib/themeConfig';
+import type { ThemeConfig, FontPairKey, TxColors, PaletteKey, MotionLevel } from '@/lib/themeConfig';
 import { accentPresets, fontPairs, txColorPresets, DEFAULT_THEME, palettes, buildThemeCss } from '@/lib/themeConfig';
 import { cn } from '@/lib/utils';
 import LogoUpload from '@/components/admin/LogoUpload';
+import BackdropEditor from './BackdropEditor';
 
 // ─── Colour helpers ───────────────────────────────────────────────────────────
 
@@ -697,50 +698,19 @@ export default function AppearanceEditor({ adminPassword }: { adminPassword: str
               </div>
             </section>
 
+            {/* ── Backdrop ── */}
+            <BackdropEditor theme={theme} setTheme={setTheme} password={password} />
+
             {/* ── Interface ── */}
             <section className="rounded-lg border border-border bg-card p-6 space-y-5">
               <div>
                 <h2 className="font-display text-base font-semibold text-foreground">Interface</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Ambient backdrop and motion. Both apply site-wide the moment you save.
+                  Sound, haptics and motion.
                 </p>
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-muted-foreground">Background</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {([
-                      { id: 'grid',      label: 'Grid',      hint: 'Subtle animated field' },
-                      { id: 'particles', label: 'Particles', hint: 'Drifting, linked points' },
-                      { id: 'plain',     label: 'Plain',     hint: 'Flat, no backdrop' },
-                    ] as { id: BackgroundStyle; label: string; hint: string }[]).map(opt => (
-                      <button
-                        key={opt.id}
-                        onClick={() => setTheme(t => ({ ...t, background: opt.id }))}
-                        className={cn(
-                          'rounded-md border p-3 text-left transition-none',
-                          theme.background === opt.id
-                            ? 'border-primary bg-primary/10'
-                            : 'border-border bg-background hover:border-border/80',
-                        )}
-                      >
-                        <span className={cn('block text-sm font-semibold', theme.background === opt.id ? 'text-primary' : 'text-foreground')}>
-                          {opt.label}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{opt.hint}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {theme.background === 'particles' && (
-                    <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-                      The field is drawn on a canvas behind the whole app, so it does not appear in
-                      the preview above. Save and it is live everywhere. It follows your accent
-                      colour, and holds still when Motion is set to Reduced.
-                    </p>
-                  )}
-                </div>
-
                 <div>
                   <label className="mb-2 block text-xs font-medium text-muted-foreground">Click sound</label>
                   <div className="grid grid-cols-2 gap-2">

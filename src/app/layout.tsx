@@ -223,6 +223,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <NavMemory />
         {/* The site's soundtrack (hosted): the tracks in public/soundtrack, for the players in the nav. */}
         <SoundtrackTracks tracks={await soundtrackTracks()} />
+        {/* The backdrop's layers; the theme's stylesheet (lib/backdrop) decides which show and how. */}
+        <div className="lp-bd" aria-hidden="true">
+          <div className="lp-bd-photo" /><div className="lp-bd-dim" /><div className="lp-bd-glow" />
+          <div className="lp-bd-pattern" /><div className="lp-bd-vignette" /><div className="lp-bd-grain" />
+        </div>
         {theme.background === 'particles' && <ParticleField />}
         {/* The demo opens dark (lib/demo): its theme is made for the night. */}
         <ThemeProvider defaultTheme={demoProduct ? 'dark' : 'light'}>

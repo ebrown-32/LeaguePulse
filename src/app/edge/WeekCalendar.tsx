@@ -6,7 +6,6 @@
  *
  *   Waivers        the days the league's waivers run (where its provider says)
  *   Kickoffs       each window of NFL games, with the players of yours in it: their slots lock
- *                  then. The first is when Pick'em closes too.
  *   Trade deadline on its day when it's this week; otherwise under the calendar, with how far off
  *   Byes           the teams off this week, and who of yours is with them
  *   The playoffs   when they start, and how many weeks are left to get in
@@ -15,7 +14,6 @@
  */
 
 import { useMemo } from 'react';
-import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import type { Player } from '@/lib/edge/metrics';
 import { card, label, useEdge } from './parts';
@@ -97,7 +95,7 @@ export default function WeekCalendar({ lineup }: { lineup: Player[] }) {
                     <p className="flex items-center gap-1.5 font-bold text-foreground"><i className={cn('h-1.5 w-1.5 shrink-0 rounded-full', DOT[e.kind])} />{e.at !== null && <span className="lp-num text-muted-foreground">{time(e.at)}</span>}</p>
                     <p className="mt-0.5 font-semibold text-foreground">{e.title}</p>
                     {e.detail && <p className="text-muted-foreground">{e.detail}</p>}
-                    {e.first && <p className="text-amber-700 dark:text-amber-400">First lock of the week. <Link href="/pickem" className="underline">Pick&apos;em</Link> closes.</p>}
+                    {e.first && <p className="text-amber-700 dark:text-amber-400">First lock of the week.</p>}
                     {e.mine && e.mine.length > 0 && <p className="text-primary">Yours: {e.mine.join(', ')}</p>}
                   </li>
                 ))}

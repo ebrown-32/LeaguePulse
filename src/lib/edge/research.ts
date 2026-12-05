@@ -27,12 +27,12 @@ const TTL_MS = 30 * 60_000;
 /** Players kept beyond those on the league's rosters: the season's best scorers at each position. */
 const KEEP: Record<Pos, number> = { QB: 45, RB: 110, WR: 140, TE: 60, K: 36, DEF: 32 };
 
-interface Row { id: string; pos: Pos; team: string; opp: string; stats: Record<string, number> }
+export interface Row { id: string; pos: Pos; team: string; opp: string; stats: Record<string, number> }
 
 const weekMemo = new Map<string, Promise<Row[]>>();
 
 /** One final week's stat lines. Kept for the life of the server: a final week doesn't change. */
-function weekRows(season: string, week: number): Promise<Row[]> {
+export function weekRows(season: string, week: number): Promise<Row[]> {
   const key = `${season}:${week}`;
   const hit = weekMemo.get(key);
   if (hit) return hit;
