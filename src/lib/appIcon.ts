@@ -25,6 +25,11 @@ import sharp from 'sharp';
 export async function leagueLogoBytes(logoUrl: string | null | undefined, origin: string): Promise<Buffer | null> {
   const u = logoUrl?.trim();
   if (!u || u.startsWith('/brand/')) return null;
+  if (u.startsWith('/api/league-mark')) {
+    // The league's generated mark (lib/leagueMark), drawn here rather than fetched.
+    const [{ leagueMarkSvg }, { leagueMarkName }] = await Promise.all([import('@/lib/leagueMark'), import('@/lib/themeStorage')]);
+    return Buffer.from(leagueMarkSvg(await leagueMarkName()));
+  }
   if (u.startsWith('/api/league-logo')) {
     const { getRedis } = await import('@/lib/redisClient');
     const dataUri = await getRedis().client?.get('league_logo').catch(() => null);

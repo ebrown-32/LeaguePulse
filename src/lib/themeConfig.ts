@@ -3,7 +3,7 @@
  * Actual storage functions live in themeStorage.ts (server-only).
  */
 
-import { buildBackdropCss, DEFAULT_BACKDROP, type Backdrop, type BackgroundStyle } from './backdrop';
+import { buildBackdropCss, WAR_ROOM, type Backdrop, type BackgroundStyle } from './backdrop';
 export type { Backdrop, BackgroundStyle };
 
 export type FontPairKey =
@@ -830,9 +830,9 @@ export const DEFAULT_THEME: ThemeConfig = {
   primarySLight: 98,
   primaryLLight: 42,
   radiusRem:     0.5,
-  fontPair:      'bricolage-dm',
-  background:    'grid',
-  backdrop:      DEFAULT_BACKDROP,
+  fontPair:      'space-inter',
+  background:    WAR_ROOM.background,
+  backdrop:      WAR_ROOM.backdrop,
   motion:        'full',
   logoUrl:       null,
   leagueName:    null,
@@ -846,8 +846,8 @@ export const DEFAULT_THEME: ThemeConfig = {
 };
 
 /**
- * Where a new league starts on the hosted product: the LeaguePulse identity,
- * its logo and colours, until the league's admin sets its own. Self-hosted
+ * Where a new league starts on the hosted product: the LeaguePulse colours,
+ * with its own mark for a logo, until the league's admin sets its own. Self-hosted
  * copies keep DEFAULT_THEME, the open source project's look.
  */
 export const HOSTED_DEFAULT_THEME: ThemeConfig = {
@@ -859,12 +859,10 @@ export const HOSTED_DEFAULT_THEME: ThemeConfig = {
   primaryHLight: 156,
   primarySLight: 84,
   primaryLLight: 25,
-  radiusRem:     0.75,
-  fontPair:      'archivo-dm',
-  // The app-icon version: it carries its own light tile, so the ink L shows
-  // on a league's dark theme as well as its light one.
-  logoUrl:       '/brand/leaguepulse-icon.svg',
-  faviconUrl:    '/brand/leaguepulse-favicon.svg',
+  // No logo or icon of its own: themeStorage gives each league a mark made from its name
+  // (lib/leagueMark), so a new site looks like theirs from the first visit.
+  logoUrl:       null,
+  faviconUrl:    null,
   txColorsDark:  { trade: '#f07a52', waiver: '#3987e5', freeAgent: '#22a874' },
   txColorsLight: { trade: '#c2410c', waiver: '#2a78d6', freeAgent: '#0a7550' },
 };

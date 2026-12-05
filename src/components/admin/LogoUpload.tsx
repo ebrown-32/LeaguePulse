@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { fileToLogoDataUri } from '@/lib/logoClient';
+import { isMarkUrl } from '@/lib/leagueMark';
 
 /** Upload or remove the league logo. Saves straight away, separate from the theme's Save button. */
 export default function LogoUpload({
@@ -10,6 +11,8 @@ export default function LogoUpload({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** An uploaded logo, not the mark made from the league's name. */
+  const own = Boolean(logoUrl) && !isMarkUrl(logoUrl) && !logoUrl!.startsWith('/brand/');
 
   async function send(method: 'PUT' | 'DELETE', body?: string) {
     setBusy(true); setError('');
@@ -49,9 +52,9 @@ export default function LogoUpload({
         onClick={() => input.current?.click()}
         className="min-h-10 sm:min-h-0 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
       >
-        {busy ? 'Saving…' : logoUrl ? 'Replace logo' : 'Upload logo'}
+        {busy ? 'Saving…' : own ? 'Replace logo' : 'Upload logo'}
       </button>
-      {logoUrl && (
+      {own && (
         <button
           type="button"
           disabled={busy}

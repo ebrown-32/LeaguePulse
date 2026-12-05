@@ -196,9 +196,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const jar = await cookies();
   const railFolded = jar.get(RAIL_COOKIE)?.value === 'collapsed';
   const prefs = parsePrefs(jar.get(PREFS_COOKIE)?.value);
-  const [theme, rankings] = await Promise.all([
+  const [theme, rankings, ai] = await Promise.all([
     getTheme(),
     import('@/lib/fantasyProsRefresh').then(m => m.rankingsConnected()).catch(() => false),
+    // The assistant only where it can answer: a league with AI set up.
+    import('@/lib/ai/claude').then(m => m.isAIConfigured()).catch(() => false),
   ]);
 
   return (
@@ -248,7 +250,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <PageTransition>{children}</PageTransition>
               </main>
               <Footer />
-              <ChatWidget />
+              {ai && <ChatWidget />}
             </div>
           </InstallPromptProvider>
           </MotionPrefs>

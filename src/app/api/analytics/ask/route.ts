@@ -19,8 +19,8 @@ import { rateLimit, clientIp, dailyAllowance } from '@/lib/ai/rateLimit';
 import { getCurrentLeagueId } from '@/config/league';
 import { getNFLState } from '@/lib/api';
 import { analyticsTables } from '@/lib/analytics/datasets';
-import { distinctValues } from '@/lib/analytics/engine';
-import { DATASETS, AGGS, datasetById, fieldOf, type QuerySpec } from '@/lib/analytics/schema';
+import { datasetById, fieldOf, type QuerySpec } from '@/lib/analytics/schema';
+import { SpecSchema, describeSchema, valueHints, SPEC_GUIDE } from '@/lib/analytics/prompt';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -28,49 +28,6 @@ export const maxDuration = 60;
 const RATE_LIMIT = 30;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 const MAX_QUESTION = 300;
-
-const SpecSchema = z.object({
-  dataset: z.enum(DATASETS.map(d => d.id) as [string, ...string[]]),
-  dimensions: z.array(z.string()).max(2)
-    .describe('Field keys to group by. The second, if any, splits the chart into series.'),
-  measures: z.array(z.object({
-    field: z.string().describe('A measure field key, or "*" to count rows'),
-    agg: z.enum(AGGS.map(a => a.id) as [string, ...string[]]),
-  })).max(3),
-  filters: z.array(z.object({
-    field: z.string(),
-    op: z.enum(['eq', 'neq', 'in', 'gt', 'gte', 'lt', 'lte', 'contains', 'is']),
-    value: z.union([z.string(), z.number(), z.boolean(), z.array(z.union([z.string(), z.number()]))]),
-  })).max(6),
-  sort: z.object({ by: z.string(), dir: z.enum(['asc', 'desc']) }).optional()
-    .describe('Sort by a dimension key, or a measure written as agg(field), e.g. "sum(points)"'),
-  limit: z.number().int().min(1).max(100).optional(),
-  chart: z.enum(['auto', 'bar', 'hbar', 'line', 'area', 'donut', 'scatter', 'kpi', 'table']),
-  title: z.string().describe('A short title for the report, in plain words'),
-});
-
-/** Values worth telling the model about: low-cardinality dimensions only. */
-function valueHints(tables: Record<string, any[]>): string {
-  const lines: string[] = [];
-  for (const ds of DATASETS) {
-    const rows = tables[ds.id] ?? [];
-    for (const f of ds.fields) {
-      if (f.role !== 'dimension' || f.type === 'boolean') continue;
-      const vals = distinctValues(rows, f.key, f.ordinal);
-      if (vals.length > 0 && vals.length <= 20) {
-        lines.push(`  ${ds.id}.${f.key}: ${vals.map(v => JSON.stringify(v)).join(', ')}`);
-      }
-    }
-  }
-  return lines.join('\n');
-}
-
-function describeSchema(): string {
-  return DATASETS.map(d => [
-    `DATASET ${d.id} (${d.grain}):`,
-    ...d.fields.map(f => `  ${f.key} [${f.type}, ${f.role}] ${f.label}: ${f.description}`),
-  ].join('\n')).join('\n\n');
-}
 
 export async function POST(request: Request) {
   if (!(await isAIConfigured())) {
@@ -114,20 +71,7 @@ ${valueHints(tables as unknown as Record<string, any[]>)}
 The current NFL season is ${state?.season ?? 'unknown'}. "This season" means that season, "last season" the one before.
 Only weeks whose games are final are in the data.
 
-How to build a good spec:
-- Pick the ONE dataset whose grain fits the question.
-- Group by at most two dimensions. Put time (season, week) first when the question is about change over time.
-- A ranking ("who has the most...", "best", "top") is one dimension, a measure, sort desc, and a limit (10 is a good default).
-- A single number ("what was the highest...", "how many...") has no dimensions and chart "kpi".
-- To count wins in matchups, sum the "win" field. For win rate, average it.
-- Transactions: "trades" means filter type eq "Trade"; "waiver claims" type eq "Waiver"; "pickups" or
-  "free agents" type eq "Free agent". Only leave type unfiltered for "moves" or "transactions" in general.
-  Count with the "moves" field (sum) or "*" (count).
-- "Playoffs" means phase eq "Playoffs". Consolation games are not playoff games.
-- "Bench points", "points left on the bench": players.bench_points, or matchups.bench_points per week.
-- Prefer chart "auto" unless the question implies a form (trend -> line, share -> donut).
-- Boolean filters use op "is" with value true or false.
-- Measures sorted by key agg(field), e.g. "sum(points)". Use "*" with agg "count" to count rows.`;
+${SPEC_GUIDE}`;
 
     const result = streamObject({
       model: claude(MODEL_FAST),
