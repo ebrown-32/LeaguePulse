@@ -1,20 +1,16 @@
 'use client';
 
 /**
- * Swings: the league's games told as their win probability (lib/live/swing).
- *
- *   The board    the greatest comebacks, the cruellest collapses, the wildest games and the
- *                biggest single plays, from every week told so far (api/swing/board). Tap one
- *                for its whole line.
- *   Any week     every matchup of a week, each as a little line, the closest first.
+ * The league's biggest swings, from every week told so far (api/swing/board): the greatest
+ * comebacks, the cruellest collapses, the wildest games and the biggest single plays, each
+ * opening to its whole line. Shown on Matchups, under the week's games.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import type { BoardRow, Story } from '@/lib/live/swingServer';
 import { SwingChart, SwingList, Verdict } from '@/components/swing/SwingPanel';
-import { swingSize } from '@/lib/live/swing';
 import { InfoTip } from '@/components/ui/Hint';
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -30,19 +26,6 @@ function Face({ src, size = 26 }: { src: string | null; size?: number }) {
   const [broken, setBroken] = useState(false);
   // eslint-disable-next-line @next/next/no-img-element
   return src && !broken ? <img onError={() => setBroken(true)} src={src} alt="" width={size} height={size} className="shrink-0 rounded-full bg-muted object-cover" style={{ width: size, height: size }} /> : <span className="shrink-0 rounded-full bg-muted" style={{ width: size, height: size }} />;
-}
-
-/** One game's line, small: the winner's chance through the week. */
-function Spark({ story, userId }: { story: Story; userId: string }) {
-  const host = story.host.userId === userId, pts = story.points;
-  const t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(((p.t - t0) / span) * 100).toFixed(1)},${((1 - (host ? p.p : 1 - p.p)) * 30).toFixed(1)}`).join('');
-  return (
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-full" aria-hidden>
-      <line x1="0" x2="100" y1="15" y2="15" className="stroke-border" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
-      <path d={d} fill="none" stroke="hsl(var(--primary))" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
 }
 
 function StoryOpen({ season, week, a, b, onClose }: { season: number; week: number; a: string; b: string; onClose: () => void }) {
@@ -102,70 +85,22 @@ function BoardList({ rows, kind }: { rows: BoardRow[]; kind: (typeof TABS)[numbe
   );
 }
 
-function WeekBrowser({ seasons }: { seasons: number[] }) {
-  const [season, setSeason] = useState<number | null>(seasons[0] ?? null);
-  const [week, setWeek] = useState(1);
-  const [stories, setStories] = useState<Story[] | null | undefined>(undefined);
-  const [open, setOpen] = useState<number | null>(null);
-  useEffect(() => {
-    if (!season) return;
-    setStories(undefined); setOpen(null);
-    fetch(`/api/swing?season=${season}&week=${week}`).then(r => r.json()).then(d => setStories(d.stories ?? null)).catch(() => setStories(null));
-  }, [season, week]);
-  const sorted = useMemo(() => [...(stories ?? [])].sort((a, b) => b.verdict.excitement - a.verdict.excitement), [stories]);
-  if (!season) return null;
-  return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-display text-[20px] font-black">Any week</h2>
-        <select value={season} onChange={e => setSeason(Number(e.target.value))} aria-label="Season" className="h-9 rounded-lg border border-border bg-card px-2 text-[13px] font-semibold">
-          {seasons.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <select value={week} onChange={e => setWeek(Number(e.target.value))} aria-label="Week" className="h-9 rounded-lg border border-border bg-card px-2 text-[13px] font-semibold">
-          {Array.from({ length: 18 }, (_, i) => <option key={i + 1} value={i + 1}>Week {i + 1}</option>)}
-        </select>
-      </div>
-      {stories === undefined ? <div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map(i => <div key={i} className="lp-skeleton h-28 rounded-2xl" />)}</div>
-        : !sorted.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground">Nothing for that week yet.</p>
-        : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {sorted.map(s => {
-              const w = s.verdict.winner === 'guest' ? s.guest : s.host, l = w === s.host ? s.guest : s.host;
-              return (
-                <li key={s.matchupId} className={cn('rounded-2xl border border-border bg-card p-3', open === s.matchupId && 'sm:col-span-2')}>
-                  <button type="button" onClick={() => setOpen(o => (o === s.matchupId ? null : s.matchupId))} className="w-full text-left" aria-expanded={open === s.matchupId}>
-                    <p className="flex items-center gap-2 text-[13px]"><Face src={w.avatar} size={22} /><b className="truncate">{w.name}</b><span className="lp-num ml-auto font-black">{w.score.toFixed(1)}</span></p>
-                    <p className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground"><Face src={l.avatar} size={22} /><span className="truncate">{l.name}</span><span className="lp-num ml-auto">{l.score.toFixed(1)}</span></p>
-                    <Spark story={s} userId={w.userId} />
-                    <p className="text-[11px] font-semibold text-muted-foreground">{s.label}{s.swings[0] ? `. Biggest play: ${Math.abs(swingSize(s.swings[0])).toFixed(0)} pts` : ''}</p>
-                  </button>
-                  {open === s.matchupId && (
-                    <div className="mt-3 space-y-3 border-t border-border pt-3">
-                      <SwingChart story={s} userId={w.userId} />
-                      <Verdict story={s} userId={w.userId} />
-                      <SwingList story={s} userId={w.userId} limit={5} />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-    </section>
-  );
-}
-
-export default function SwingsView() {
+export default function SwingBoard({ className }: { className?: string }) {
   const [b, setB] = useState<Board | null | undefined>(undefined);
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('comebacks');
   useEffect(() => { fetch('/api/swing/board').then(r => r.json()).then(d => setB(d?.unavailable || d?.error ? null : d)).catch(() => setB(null)); }, []);
-  if (b === undefined) return <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="lp-skeleton h-24 rounded-2xl" />)}</div>;
-  if (b === null) return <p className="rounded-2xl border border-border bg-card p-6 text-center text-[13.5px] text-muted-foreground">Swing history isn&apos;t available for this league.</p>;
+  if (b === undefined) return null;
+  // Nothing told yet (or no archive): the section just isn't there.
+  if (b === null || !(b.comebacks.length + b.collapses.length + b.wildest.length + b.plays.length)) return null;
   const t = TABS.find(x => x.id === tab)!;
   return (
-    <div className="space-y-8">
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+    <section className={cn('space-y-3', className)}>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="font-display text-[20px] font-black text-foreground">The biggest swings</h2>
+          <p className="text-[12.5px] text-muted-foreground">Every game the league has played, told as its win chance.</p>
+        </div>
+        <div className="flex items-center gap-2">
           <div className="flex gap-1 overflow-x-auto rounded-xl bg-muted/60 p-1" role="tablist">
             {TABS.map(x => (
               <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}
@@ -174,9 +109,8 @@ export default function SwingsView() {
           </div>
           <InfoTip side="bottom">{t.blurb} {b.weeks} week{b.weeks === 1 ? '' : 's'} so far; older seasons fill in daily.</InfoTip>
         </div>
-        <BoardList rows={b[tab]} kind={tab} />
-      </section>
-      <WeekBrowser seasons={b.seasons} />
-    </div>
+      </div>
+      <BoardList rows={b[tab].slice(0, 8)} kind={tab} />
+    </section>
   );
 }

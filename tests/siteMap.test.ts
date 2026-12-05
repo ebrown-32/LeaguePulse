@@ -26,8 +26,8 @@ test('pages a site does not have are refused', () => {
   assert.equal(checkPath('/dna', bare), null);
   assert.equal(checkPath('/dna/abc', bare), null);
   assert.equal(checkPath('/rankings', bare), null);
-  assert.ok(!sitePages(bare).some(p => p.path === '/swings'));
-  assert.equal(checkPath('/swings', all), '/swings');
+  assert.ok(!sitePages(bare).some(p => p.path === '/franchises'));
+  assert.equal(checkPath('/franchises', all), '/franchises');
 });
 
 test('titles for the chip', () => {

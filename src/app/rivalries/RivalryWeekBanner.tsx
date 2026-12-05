@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Rivalry week, at the top of the rivalries page (api/rivalry-week): this week's grudge matches,
- * each side in its colours with the all-time series and why it's a grudge; and last week's, with
- * who won and whose stadium is flying the banner. Nothing when there's neither.
+ * Rivalry week, at the top of the rivalries page (api/rivalry-week): the current week's grudge
+ * matches only, each side in its colours with the all-time series coming into the game and why it's
+ * a grudge. Nothing in a week without one. (Last week's result lives on in the loser's stadium.)
  */
 
 import { useEffect, useState } from 'react';
@@ -68,19 +68,12 @@ function Card({ g, week, done, i }: { g: RivalryGame; week: number; done: boolea
 export default function RivalryWeekBanner() {
   const [d, setD] = useState<RivalryNow | null>(null);
   useEffect(() => { fetch('/api/rivalry-week').then(r => r.json()).then(setD).catch(() => {}); }, []);
-  if (!d || (!d.upcoming && !d.last)) return null;
+  if (!d?.upcoming?.games.length) return null;
   return (
-    <section className="mb-6 space-y-3">
-      {d.upcoming && (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {d.upcoming.games.map((g, i) => <Card key={g.matchupId} g={g} week={d.upcoming!.week} done={false} i={i} />)}
-        </ul>
-      )}
-      {d.last?.settled && (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {d.last.games.map((g, i) => <Card key={g.matchupId} g={g} week={d.last!.week} done i={i} />)}
-        </ul>
-      )}
+    <section className="mb-6">
+      <ul className="grid gap-3 md:grid-cols-2">
+        {d.upcoming.games.map((g, i) => <Card key={g.matchupId} g={g} week={d.upcoming!.week} done={false} i={i} />)}
+      </ul>
     </section>
   );
 }

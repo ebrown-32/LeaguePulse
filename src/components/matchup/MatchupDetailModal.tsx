@@ -17,7 +17,7 @@
  * here for the session, and a card starts fetching the moment it is touched.
  */
 
-import SwingPanel from '@/components/swing/SwingPanel';
+import { MatchupPulse } from './MatchupPulse';
 import MatchupStadium from './MatchupStadium';
 import { useCallback, useEffect, useState } from 'react';
 import { lockScroll } from '@/lib/scrollLock';
@@ -142,7 +142,7 @@ export default function MatchupDetailModal({
   }, [onClose]);
 
   const tabs: { id: Tab; label: string }[] = [
-    ...(live !== null ? [{ id: 'forecast' as Tab, label: 'Forecast' }] : []),
+    ...(live !== null ? [{ id: 'forecast' as Tab, label: 'The game' }] : []),
     { id: 'history', label: 'History' },
     { id: 'rosters', label: 'Rosters' },
   ];
@@ -243,19 +243,20 @@ export default function MatchupDetailModal({
                   exit={reduce ? undefined : { opacity: 0, y: -6 }}
                   transition={{ duration: 0.16 }}
                 >
+                  {/* The forecast, then the game in full: the chance through the week, the plays that
+                      swung it, the NFL games still to decide it. */}
                   {tab === 'forecast' && (
                     live === undefined ? <ForecastSkeleton /> :
                     live ? (
-                      <MatchupForecastView
-                        a={target.a} b={target.b}
-                        week={live.week} phase={live.phase}
-                        forecast={live.forecast} lines={live.lines}
-                      />
+                      <>
+                        <MatchupForecastView
+                          a={target.a} b={target.b}
+                          week={live.week} phase={live.phase}
+                          forecast={live.forecast} lines={live.lines}
+                        />
+                        <MatchupPulse week={live.week} a={target.a.userId} b={target.b.userId} current={live.phase !== 'final'} className="mt-5 border-t border-border pt-5" />
+                      </>
                     ) : <Empty>No forecast for this pairing this week.</Empty>
-                  )}
-                  {/* The swings, play by play once it's under way; where it stands before. */}
-                  {tab === 'forecast' && live && (
-                    <SwingPanel week={live.week} a={target.a.userId} b={target.b.userId} className="mt-5 border-t border-border pt-4" />
                   )}
 
                   {tab === 'history' && (

@@ -22,7 +22,7 @@
     },
     {
       "path": "/api/market/cron",
-      "schedule": "40 * * * *"
+      "schedule": "10,40 * * * *"
     },
     {
       "path": "/api/swing/cron",

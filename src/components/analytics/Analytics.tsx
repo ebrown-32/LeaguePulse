@@ -8,7 +8,6 @@ const PAGE_NAMES: Record<string, string> = {
   '/':             'Home',
   '/matchups':     'Matchups',
   '/rivalries':    'Rivalries',
-  '/swings':       'Swings',
   '/dna':          'Manager DNA',
   '/trades':       'Trade Finder',
   '/next-gen':     'Next Gen Stats',

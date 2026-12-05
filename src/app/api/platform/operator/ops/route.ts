@@ -124,7 +124,7 @@ async function market() {
   return {
     enabled: process.env.LP_MARKET_CRAWL === '1',
     season: season.rows[0]?.season ?? null, leagues: season.rows[0]?.leagues ?? 0, week: season.rows[0]?.week ?? 0,
-    cap: Number(process.env.LP_MARKET_LEAGUES) || 3000,
+    cap: Number(process.env.LP_MARKET_LEAGUES) || 20_000,
     formats: fmts.rows.map(r => ({ fmt: r.fmt as string, leagues: Number(r.n) })),
     frontier: Number(frontier.rows[0]?.n ?? 0),
     lastRun: run.rows[0] ? { at: run.rows[0].finished_at, ...run.rows[0].summary } : null,

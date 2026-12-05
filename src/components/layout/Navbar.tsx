@@ -74,7 +74,6 @@ const MORE_NAV: NavItem[] = [
   { name: 'Matchups',     href: '/matchups',     icon: Swords       },
   { name: 'Weekly Report', href: '/report',      icon: ClipboardCheck },
   { name: 'Rivalries',    href: '/rivalries',    icon: Sword        },
-  { name: 'Swings',       href: '/swings',       icon: Activity     },
   { name: 'Manager DNA',  href: '/dna',          icon: Target       },
   { name: 'Trade Finder', href: '/trades',       icon: ArrowLeftRight },
   { name: 'The Edge',     href: '/edge',         icon: Target       },
@@ -129,7 +128,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { name: 'History',       href: '/history',      icon: Database       },
       { name: 'Franchises',    href: '/franchises',   icon: Stadium        },
       { name: 'Rivalries',     href: '/rivalries',    icon: Sword          },
-      { name: 'Swings',        href: '/swings',       icon: Activity       },
       { name: 'Manager DNA',   href: '/dna',          icon: Target         },
       { name: 'Trade Finder',  href: '/trades',       icon: ArrowLeftRight },
       { name: 'The Edge',      href: '/edge',         icon: Target         },
@@ -178,7 +176,7 @@ export default function Navbar({ logoUrl, leagueName, franchises = true, ranking
   // Franchises and League Wrapped are built from the league archive (a database); The Edge from the
   // hosted market crawl. A site without them doesn't offer them.
   const shown = (item: NavItem) =>
-    (franchises || !['/franchises', '/wrapped', '/swings', '/dna'].includes(item.href)) &&
+    (franchises || !['/franchises', '/wrapped', '/dna'].includes(item.href)) &&
     (rankings || item.href !== '/rankings') &&
     (DESK_WEEKLY_ON || item.href !== '/podcast');
   // Always four: Rivalries steps in where there are no franchises.
