@@ -5,18 +5,17 @@
 
 export interface SitePage { path: string; title: string; about: string }
 
-/** Pages that need the archive database (franchises, DNA, swings, wrapped) or the rankings feed. */
+/** Pages that need the archive database (franchises, DNA, wrapped) or the rankings feed. */
 export interface SiteFeatures { archive: boolean; rankings: boolean }
 
 const PAGES: (SitePage & { needs?: keyof SiteFeatures })[] = [
   { path: '/', title: 'Home', about: 'the league at a glance: headline numbers, the game of the week, recent results' },
   { path: '/live', title: 'Game Day', about: "this week's games live, every matchup's score and win chances" },
-  { path: '/matchups', title: 'Matchups', about: "this week's and past weeks' head to head games, box scores and odds" },
+  { path: '/matchups', title: 'Matchups', about: "this week's and past weeks' head to head games, box scores and odds; your matchup's win chance play by play and what to watch; the league's biggest comebacks and collapses" },
   { path: '/standings', title: 'Standings', about: 'the table: records, points for and against, playoff picture' },
   { path: '/report', title: 'Weekly Report', about: "the week's report card: best and worst lineups, awards" },
   { path: '/history', title: 'History', about: 'every season: champions, records, the record book, playoffs' },
   { path: '/rivalries', title: 'Rivalries', about: 'head to head records between every pair of managers, rivalry week' },
-  { path: '/swings', title: 'Swings', about: 'the greatest comebacks, collapses and wildest games, by win probability', needs: 'archive' },
   { path: '/dna', title: 'Manager DNA', about: "every manager's scouting report: archetype, lineup IQ, trades, luck, clutch", needs: 'archive' },
   { path: '/trades', title: 'Trade Finder', about: 'trade ideas that help both sides' },
   { path: '/transactions', title: 'Transactions', about: 'every trade, waiver claim and free agent move' },

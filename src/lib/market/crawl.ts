@@ -8,12 +8,17 @@
  *               for the season. It starts from the platform's own leagues (and LP_MARKET_SEEDS).
  *               Managers' ids are used in the moment to find leagues, and never stored.
  *   Each run    first brings sampled leagues up to the latest final week, then adds new ones
- *               (LP_MARKET_NEW_PER_RUN, 40 by default) until the sample reaches LP_MARKET_LEAGUES
- *               (3,000 by default) or the database nears its limit (85% of LP_POSTGRES_LIMIT_MB;
- *               past 95% it writes nothing). Weekly player detail older than LP_MARKET_KEEP_SEASONS
- *               (2) is dropped.
+ *               (LP_MARKET_NEW_PER_RUN, 100 by default) until the sample reaches LP_MARKET_LEAGUES
+ *               a season (20,000 by default) or the database nears its limit (85% of
+ *               LP_POSTGRES_LIMIT_MB; past 95% it writes nothing). Weekly player detail older than
+ *               LP_MARKET_KEEP_SEASONS (2) is dropped.
+ *   Past        every league added this season leads back to its own last season
+ *               (previous_league_id): finished, all 18 weeks, the same managers a year earlier.
+ *               Up to LP_MARKET_PAST_PER_RUN (40) of those are added a run, for the seasons still
+ *               kept, so the field can be read season against season.
  *   Scale       storage is mostly per player, week and format, which levels off as the sample
- *               grows (there are only so many players), about 95 MB a season at 3,000 leagues;
+ *               grows (there are only so many players), about 95 MB a season at 3,000 leagues and
+ *               not much more past it;
  *               trades grow with the sample, about 8 KB a league a season.
  *   Kept        counts per player, week and format; trades as their sides; draft positions; and
  *               each league's public id, format and settings. No names, usernames or user ids.
@@ -31,7 +36,7 @@ import { formatOf } from './format';
 
 const BASE = 'https://api.sleeper.app/v1';
 const BUDGET_MS = 230_000;
-const PARALLEL = 4;
+const PARALLEL = 6;
 const FRONTIER_MAX = 20_000;
 /**
  * No format may be more than this share of a sample past 100 leagues. Discovery follows
@@ -39,6 +44,8 @@ const FRONTIER_MAX = 20_000;
  * redraft, Sleeper's default) would otherwise crowd out the dynasty and superflex leagues.
  */
 const FORMAT_SHARE_MAX = 0.35;
+/** A finished season's last week: every league is over by then. */
+const LAST_WEEK = 18;
 const env = (k: string, d: number) => Number(process.env[k]) || d;
 
 export function marketEnabled(): boolean {
@@ -289,8 +296,15 @@ async function adopt(leagueId: string, season: string, upTo: number, deadline: n
   const row: Row = { league_id: leagueId, season, fmt, size, faab_budget: budget, ingested_week: 0, drafted: false };
   await ingestDrafts(row, league, deadline);
   await ingest(row, upTo, deadline);
+  // The same league a season earlier, for the past (see the header). Only one step back from a
+  // league of this season: the seasons before that are dropped before they'd be read.
+  const prev = league.previous_league_id;
+  if (prev && /^\d+$/.test(prev) && pastSeasons.has(String(Number(season) - 1))) await addToFrontier([prev], String(Number(season) - 1));
   return 'added';
 }
+
+/** The finished seasons still kept (set at the start of each run). */
+let pastSeasons = new Set<string>();
 
 async function pool<T>(items: T[], work: (x: T) => Promise<void>): Promise<void> {
   const queue = [...items];
@@ -301,12 +315,12 @@ async function pool<T>(items: T[], work: (x: T) => Promise<void>): Promise<void>
 
 export interface CrawlSummary {
   skipped?: string; season?: string; week?: number;
-  caughtUp: number; weeks: number; added: number; passed: number; frontier: number; sample: number; ms: number;
+  caughtUp: number; weeks: number; added: number; passed: number; past: number; frontier: number; sample: number; ms: number;
 }
 
 export async function crawlMarket(): Promise<CrawlSummary> {
   const t0 = Date.now(), deadline = t0 + BUDGET_MS;
-  const out: CrawlSummary = { caughtUp: 0, weeks: 0, added: 0, passed: 0, frontier: 0, sample: 0, ms: 0 };
+  const out: CrawlSummary = { caughtUp: 0, weeks: 0, added: 0, passed: 0, past: 0, frontier: 0, sample: 0, ms: 0 };
   const done = (skipped?: string) => ({ ...out, ...(skipped ? { skipped } : {}), ms: Date.now() - t0 });
   if (!marketEnabled()) return done('off (set LP_MARKET_CRAWL=1)');
   const db = await ensureArchive();
@@ -330,21 +344,25 @@ export async function crawlMarket(): Promise<CrawlSummary> {
     const keep = env('LP_MARKET_KEEP_SEASONS', 2);
     const oldest = String(Number(state.season) - keep + 1);
     await db.query(`DELETE FROM ${T('mkt_player_week')} WHERE season < $1`, [oldest]);
-    await db.query(`DELETE FROM ${T('mkt_frontier')} WHERE season <> $1`, [state.season]);
+    await db.query(`DELETE FROM ${T('mkt_frontier')} WHERE season < $1 OR season > $2`, [oldest, state.season]);
+    pastSeasons = new Set(Array.from({ length: keep - 1 }, (_, i) => String(Number(state.season) - 1 - i)).filter(x => x >= oldest));
     const limitBytes = (Number(process.env.LP_POSTGRES_LIMIT_MB) || 512) * 1024 * 1024;
     const used = Number((await db.query(`SELECT pg_database_size(current_database())::bigint AS b`)).rows[0]?.b ?? 0);
     if (used > limitBytes * 0.95) return done('database over 95% of its limit: the market is not writing');
 
     // 1. The sample, up to date: the leagues furthest behind first.
+    // A past season's league is behind until it has all its weeks (one cut short by a run's
+    // deadline when it was added finishes here).
     const behind = await db.query<Row>(
       `SELECT league_id, season, fmt, size, faab_budget, ingested_week, drafted FROM ${T('mkt_leagues')}
-       WHERE season = $1 AND ingested_week < $2 ORDER BY ingested_week, updated_at LIMIT 400`,
-      [state.season, state.week],
+       WHERE (season = $1 AND ingested_week < $2) OR (season < $1 AND season >= $3 AND ingested_week < $4)
+       ORDER BY (season = $1) DESC, ingested_week, updated_at LIMIT 600`,
+      [state.season, state.week, oldest, LAST_WEEK],
     );
     await pool(behind.rows, async row => {
       if (Date.now() > deadline) return;
       try {
-        const n = await ingest(row, state.week, deadline);
+        const n = await ingest(row, row.season === state.season ? state.week : LAST_WEEK, deadline);
         if (n) { out.caughtUp++; out.weeks += n; }
       } catch (err) { if (!(err instanceof OutOfTime)) console.error('[market] catch-up failed', err instanceof Error ? err.message : err); }
     });
@@ -353,7 +371,8 @@ export async function crawlMarket(): Promise<CrawlSummary> {
     const { rows: [count] } = await db.query(`SELECT count(*)::int AS n FROM ${T('mkt_leagues')} WHERE season = $1`, [state.season]);
     out.sample = Number(count?.n ?? 0);
     const roomy = used < limitBytes * 0.85;
-    const want = Math.min(env('LP_MARKET_NEW_PER_RUN', 40), env('LP_MARKET_LEAGUES', 3000) - out.sample);
+    const cap = env('LP_MARKET_LEAGUES', 20_000);
+    const want = Math.min(env('LP_MARKET_NEW_PER_RUN', 100), cap - out.sample);
     if (roomy && want > 0 && Date.now() < deadline) {
       let next = await db.query<{ league_id: string }>(
         `SELECT league_id FROM ${T('mkt_frontier')} WHERE season = $1 AND r >= random() ORDER BY r LIMIT $2`, [state.season, want]);
@@ -373,6 +392,24 @@ export async function crawlMarket(): Promise<CrawlSummary> {
         } catch (err) { if (!(err instanceof OutOfTime)) console.error('[market] could not add', id, err instanceof Error ? err.message : err); }
       });
     } else if (!roomy) out.skipped = 'database near its limit: not growing the sample';
+
+    // 3. The past: last season's versions of the leagues sampled, whole seasons at a time.
+    if (roomy && pastSeasons.size && Date.now() < deadline - 30_000) {
+      const per = await db.query<{ season: string; n: number }>(
+        `SELECT season, count(*)::int AS n FROM ${T('mkt_leagues')} WHERE season = ANY($1) GROUP BY season`, [[...pastSeasons]]);
+      const full = new Set(per.rows.filter(r => Number(r.n) >= cap).map(r => r.season));
+      const open = [...pastSeasons].filter(x => !full.has(x));
+      const past = open.length ? await db.query<{ league_id: string; season: string }>(
+        `SELECT league_id, season FROM ${T('mkt_frontier')} WHERE season = ANY($1) ORDER BY r LIMIT $2`,
+        [open, env('LP_MARKET_PAST_PER_RUN', 40)]) : { rows: [] };
+      await pool(past.rows, async ({ league_id, season }) => {
+        if (Date.now() > deadline) return;
+        try {
+          if (await adopt(league_id, season, LAST_WEEK, deadline) === 'added') out.past++;
+          else out.passed++;
+        } catch (err) { if (!(err instanceof OutOfTime)) console.error('[market] could not add past', league_id, err instanceof Error ? err.message : err); }
+      });
+    }
     out.frontier = Number((await db.query(`SELECT count(*)::int AS n FROM ${T('mkt_frontier')} WHERE season = $1`, [state.season])).rows[0]?.n ?? 0);
     out.sample += out.added;
     return done();

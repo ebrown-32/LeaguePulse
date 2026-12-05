@@ -20,6 +20,9 @@ import { ChevronLeft, ChevronRight, CalendarDays } from '@/components/icons';
 import { teamAvatar } from '@/lib/teamAvatar';
 import MatchupStadium from '@/components/matchup/MatchupStadium';
 import { IconChip, StatusPill, WinBar } from '@/components/ui/kit';
+import { SwingGlance } from '@/components/swing/SwingPanel';
+import type { Story } from '@/lib/live/swingServer';
+import SwingBoard from '@/components/swing/SwingBoard';
 
 /** Per roster: win chance, projected final, starters still to play. */
 type Odds = Map<number, { winProb: number; projectedFinal: number; startersLeft: number }>;
@@ -56,6 +59,24 @@ export default function MatchupsView({ currentWeek: initialWeek }: MatchupsViewP
   const [seasonMedian, setSeasonMedian] = useState(false);
   // What the selected season's source did not keep (old ESPN seasons have no lineups).
   const [seasonGapsInfo, setSeasonGapsInfo] = useState<SeasonGaps | null>(null);
+
+  // The week's swings, every matchup in one request, kept moving while games are on.
+  const [swings, setSwings] = useState<Map<number, Story>>(new Map());
+  useEffect(() => {
+    if (!selectedSeason || !selectedWeek) return;
+    let cancelled = false, timer: ReturnType<typeof setTimeout> | undefined;
+    setSwings(new Map());
+    const load = () => fetch(`/api/swing?season=${selectedSeason}&week=${selectedWeek}`)
+      .then(r => r.json())
+      .then(d => {
+        if (cancelled || !Array.isArray(d?.stories)) return;
+        setSwings(new Map((d.stories as Story[]).map(x => [x.matchupId, x])));
+        if (d.stories.some((x: Story) => !x.verdict.final) && document.visibilityState === 'visible') timer = setTimeout(load, 60_000);
+      })
+      .catch(() => {});
+    load();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [selectedSeason, selectedWeek]);
 
   // Win odds for the whole slate in one request, and kept fresh while games
   // are on. Before kickoff they carry the projections, which is the only
@@ -210,7 +231,7 @@ export default function MatchupsView({ currentWeek: initialWeek }: MatchupsViewP
   const getMatchupContext = () => {
     const isPlayoffs = selectedWeek >= (league?.settings?.playoff_week_start || 15);
     const isCurrentWeek = selectedWeek === nflState?.week && selectedSeason === league?.season;
-
+  
     if (isPlayoffs) {
       return {
         title: `Week ${selectedWeek}: Playoffs`,
@@ -355,8 +376,7 @@ export default function MatchupsView({ currentWeek: initialWeek }: MatchupsViewP
                       {user.metadata?.team_name || user.display_name}
                     </p>
                     <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                      {roster.settings.wins || 0}-{roster.settings.losses || 0}{roster.settings.ties > 0 ? `-${roster.settings.ties}` : ''}
-                      <span className="mx-1.5 opacity-50">·</span>{avg.toFixed(1)} avg
+                      {roster.settings.wins || 0}-{roster.settings.losses || 0}{roster.settings.ties > 0 ? `-${roster.settings.ties}` : ''}{`, ${avg.toFixed(1)} avg`}
                     </p>
                   </div>
                   <div className="text-right">
@@ -394,7 +414,7 @@ export default function MatchupsView({ currentWeek: initialWeek }: MatchupsViewP
                   <div className="flex min-w-0 items-center gap-2">
                     <StatusPill
                       status={status}
-                      label={status === 'upcoming' ? 'Projected' : status === 'live' ? (left ? `Live · ${left} to play` : 'Live') : tie ? 'Tie' : undefined}
+                      label={status === 'upcoming' ? 'Projected' : status === 'live' ? (left ? `Live, ${left} to play` : 'Live') : tie ? 'Tie' : undefined}
                     />
                     {isPlayoffWeek && (
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Playoffs</span>
@@ -422,6 +442,8 @@ export default function MatchupsView({ currentWeek: initialWeek }: MatchupsViewP
                 {selectedSeason === league.season && (
                   <MatchupStadium a={target.a} b={target.b} week={selectedWeek} compact className="h-40" />
                 )}
+                {/* Its swings at a glance; the whole story is in the matchup. */}
+                {swings.get(team1.matchup_id) && <SwingGlance story={swings.get(team1.matchup_id)!} userId={user1.user_id} className="mt-2.5 px-1" />}
               </motion.div>
             );
           })}
@@ -430,6 +452,9 @@ export default function MatchupsView({ currentWeek: initialWeek }: MatchupsViewP
 
       {/* An old season whose lineups were not kept: one quiet line at the foot. */}
       {!loadingSeasonData && <DataGapNote topic="lineups" gap={seasonGapsInfo} />}
+
+      {/* The league's biggest comebacks and collapses, every season told so far. */}
+      <SwingBoard className="pt-4" />
 
       <MatchupDetailModal target={openMatchup} onClose={() => setOpenMatchup(null)} />
     </div>

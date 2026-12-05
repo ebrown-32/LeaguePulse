@@ -23,6 +23,7 @@ import {
 } from '@/components/icons';
 import { winLabel } from './MatchupForecastView';
 import MatchupStadium from './MatchupStadium';
+import { SwingGlanceFor } from '@/components/swing/SwingPanel';
 import type { MatchupTarget } from './MatchupDetailModal';
 import type { GameOfWeek, GotwSignal } from '@/lib/gameOfWeek';
 import type { MatchupForecast } from '@/lib/sim/matchupOdds';
@@ -143,6 +144,8 @@ export default function GameOfWeekCard({ week, onOpen, onPick, className }: {
 
         {/* Where it's played: the host's stadium on game day. */}
         <MatchupStadium a={target.a} b={target.b} week={pick.week} className="mt-5 h-56 sm:h-72" />
+        {/* Its swings at a glance, once it's under way; the whole story is in the matchup. */}
+        {status !== 'upcoming' && <SwingGlanceFor week={pick.week} a={pick.a.userId} b={pick.b.userId} className="mt-3" />}
 
         {/* Why this one */}
         <ul className="mt-5 flex flex-wrap gap-2">
@@ -169,7 +172,7 @@ export default function GameOfWeekCard({ week, onOpen, onPick, className }: {
             {[pick.a, pick.b].map(t => (
               <div key={t.userId} className="min-w-0">
                 <p className="truncate text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                  Watch · {t.teamName}
+                  Watch, {t.teamName}
                 </p>
                 <ul className="mt-2 space-y-1.5">
                   {t.keyPlayers.map(k => (
@@ -234,7 +237,7 @@ function TeamSide({ team, align, figure, figureLabel, lead, settled }: {
             {team.teamName}
           </p>
           <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
-            {team.record}{team.rank ? ` · ${ordinal(team.rank)}` : ''}
+            {team.record}{team.rank ? `, ${ordinal(team.rank)}` : ''}
           </p>
         </div>
       </div>

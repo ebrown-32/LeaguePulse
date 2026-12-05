@@ -134,7 +134,7 @@ export function SwingList({ story, userId, limit = 6, onPick }: { story: Story; 
         return (
           <li key={s.id}>
             <button type="button" onClick={() => onPick?.(s.t)} className="flex w-full items-start gap-2.5 rounded-xl p-2 text-left hover:bg-muted/50">
-              <span className={cn('lp-num mt-0.5 w-14 shrink-0 rounded-lg py-1 text-center text-[12.5px] font-black', good ? 'bg-primary/12 text-primary' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300')}>
+              <span className={cn('lp-num mt-0.5 w-14 shrink-0 rounded-lg py-1 text-center text-[12.5px] font-black', good ? 'bg-primary/15 text-primary' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300')}>
                 {good ? '+' : ''}{Math.round(d * 100)}
               </span>
               <span className="min-w-0 flex-1">
@@ -170,6 +170,56 @@ export function Verdict({ story, userId }: { story: Story; userId: string }) {
       ))}
     </div>
   );
+}
+
+/**
+ * A matchup's swings at a glance, for under its stadium: a small line of the chance through the
+ * week, where it stands, and the play that moved it most. Nothing until the first snap; the
+ * whole story is a tap away, in the matchup.
+ */
+export function SwingGlance({ story, userId, className }: { story: Story; userId: string; className?: string }) {
+  if (!story.swings.length && !story.verdict.final) return null;
+  const v = sideOf(story, userId), pts = story.points;
+  const now = v.p(pts[pts.length - 1].p);
+  const t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(((p.t - t0) / span) * 100).toFixed(1)},${((1 - v.p(p.p)) * 24).toFixed(1)}`).join('');
+  const top = story.swings[0];
+  const move = top ? Math.round((v.p(top.after) - v.p(top.before)) * 100) : 0;
+  const who = top?.credits[0]?.name;
+  return (
+    <div className={cn('flex items-center gap-3 text-[12px]', className)}>
+      <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-6 w-20 shrink-0 sm:w-24" aria-hidden>
+        <line x1="0" x2="100" y1="12" y2="12" className="stroke-border" strokeWidth="1" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
+        <path d={d} fill="none" stroke="hsl(var(--primary))" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span className="shrink-0 text-muted-foreground">
+        {!story.verdict.final ? <><b className="lp-num font-black text-foreground">{pct(now)}</b> to win</>
+          : <><b className="font-black text-foreground">{v.won ? 'Won' : v.won === false ? 'Lost' : 'Final'}</b>{v.won && story.verdict.comeback ? `, from ${pct(story.verdict.comeback.p)}` : v.won === false && story.verdict.heartbreak ? `, after ${pct(story.verdict.heartbreak.p)}` : ''}</>}
+      </span>
+      {top && who && (
+        <span className="min-w-0 truncate text-muted-foreground">
+          Biggest swing: {who}, <span className={cn('lp-num font-semibold', move >= 0 ? 'text-primary' : 'text-amber-600 dark:text-amber-400')}>{move >= 0 ? '+' : ''}{move}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** SwingGlance for one matchup, fetched (and kept moving while it's live). */
+export function SwingGlanceFor({ week, a, b, className }: { week: number; a: string; b: string; className?: string }) {
+  const [story, setStory] = useState<Story | null>(null);
+  useEffect(() => {
+    let cancelled = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => fetch(`/api/swing?week=${week}&a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`)
+      .then(r => r.json()).then(d => {
+        if (cancelled) return;
+        setStory(d.story ?? null);
+        if (d.story && !d.story.verdict.final && document.visibilityState === 'visible') timer = setTimeout(load, 60_000);
+      }).catch(() => {});
+    load();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [week, a, b]);
+  return story ? <SwingGlance story={story} userId={a} className={className} /> : null;
 }
 
 /** Where a matchup stands without its line: the pregame picture, or the scoreboard when the play by play is down. */
@@ -249,7 +299,7 @@ export default function SwingPanel({ season, week, a, b, className, alerts = fal
         </div>
         {sw && (
           <div className="min-w-[150px]">
-            <p className="flex justify-between text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground"><span className="flex items-center gap-1.5">Sweat meter<InfoTip>How close it is, and how much it has moved in the last half hour.</InfoTip></span><span className={cn(sw.v >= 0.6 ? 'text-red-600 dark:text-red-400' : 'text-foreground')}>{sw.label}</span></p>
+            <p className="flex justify-between gap-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground"><span className="flex items-center gap-1.5">Sweat meter<InfoTip>How close it is, and how much it has moved in the last half hour.</InfoTip></span><span className={cn(sw.v >= 0.6 ? 'text-red-600 dark:text-red-400' : 'text-foreground')}>{sw.label}</span></p>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted"><motion.span className="block h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500" initial={{ width: 0 }} animate={{ width: `${Math.round(sw.v * 100)}%` }} transition={{ duration: 0.8 }} /></div>
           </div>
         )}

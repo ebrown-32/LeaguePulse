@@ -1,6 +1,7 @@
 /**
- * Every hour at :40 (away from the archive's :20): the market's crawl (lib/market/crawl). Brings
- * the sample of public Sleeper leagues up to the latest final week and adds a few dozen more.
+ * Twice an hour, at :10 and :40 (away from the archive's :20): the market's crawl (lib/market/crawl).
+ * Brings the sample of public Sleeper leagues up to the latest final week, adds about a hundred more,
+ * and fills in last season's versions of the leagues sampled.
  * Does nothing unless LP_MARKET_CRAWL=1.
  */
 

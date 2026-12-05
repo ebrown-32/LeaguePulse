@@ -17,6 +17,7 @@ import { InstallPromptProvider } from '@/components/pwa/InstallPromptProvider';
 import { getTheme } from '@/lib/themeStorage';
 import Analytics from '@/components/analytics/Analytics';
 import ParticleField from '@/components/ParticleField';
+import HolidayDecor from '@/components/HolidayDecor';
 import type { Metadata } from 'next';
 import { defaultTheme } from '@/lib/themeConfig';
 import ProductAuth from '@/components/platform/ProductAuth';
@@ -241,6 +242,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {/* Hosted: the league's Sleeper name until its admin sets a display name. */}
               <Navbar logoUrl={theme.logoUrl} leagueName={theme.leagueName ?? tenantName} franchises={Boolean(process.env.DATABASE_URL?.trim())} rankings={rankings} market={process.env.LP_HOSTED === '1'}
                 legal={process.env.LP_HOSTED === '1' ? { terms: `https://${PLATFORM.rootDomain}/legal/terms`, privacy: `https://${PLATFORM.rootDomain}/legal/privacy` } : null} />
+              {/* December's lights: after the nav, so they hang over it; before the page, so its dialogs cover them. */}
+              <HolidayDecor />
               {/* Every matchup's score, while the week's games are on. */}
               <LiveStrip />
               {demoProduct && <DemoBar productUrl={demoProduct} />}

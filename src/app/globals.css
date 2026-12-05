@@ -163,6 +163,16 @@
     display: none;
   }
 
+  /* December (components/HolidayDecor): lights along the top. */
+  .lp-holiday-lights {
+    position: fixed; top: env(safe-area-inset-top); left: 0; z-index: 50;
+    pointer-events: none; overflow: visible;
+  }
+  .lp-holiday-lights ellipse { filter: drop-shadow(0 0 2.5px currentColor); }
+  .lp-holiday-bulb { animation: lp-twinkle 3s ease-in-out infinite; }
+  @keyframes lp-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  html[data-motion='reduced'] .lp-holiday-bulb { animation: none; }
+
   /* Async content arriving above the viewport pushes what you are reading.
      Anchoring holds your place instead. */
   body {
