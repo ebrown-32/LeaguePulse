@@ -17,6 +17,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { X } from '@/components/icons';
 import { lockScroll } from '@/lib/scrollLock';
+import { InfoTip } from '@/components/ui/Hint';
 import { cn } from '@/lib/utils';
 import { expected, grade, nextMatchup, ordinal, STARTER_RANK, type Game, type Player } from '@/lib/edge/metrics';
 import { Face, InjuryTag, MatchupChip, OwnerTag, PosTag, Tile, Trend, label, n1, pct, tierClass, useEdge } from './parts';
@@ -110,8 +111,7 @@ function Lines({ weeks, series, top = 1, fmt }: { weeks: number; series: { name:
 function Section({ title, children, note }: { title: string; children: React.ReactNode; note?: string }) {
   return (
     <section className="border-t border-border px-4 py-4 sm:px-5">
-      <h3 className={label}>{title}</h3>
-      {note && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{note}</p>}
+      <h3 className={cn(label, 'flex items-center gap-1.5')}>{title}{note && <InfoTip>{note}</InfoTip>}</h3>
       <div className="mt-3">{children}</div>
     </section>
   );

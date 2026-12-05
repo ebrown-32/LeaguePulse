@@ -113,6 +113,12 @@ The whole app, on your own account, for your own league. Franchise HQ is view on
 Live scores, live win probability, the game of the week and a 3D stadium broadcast while the games
 are on. Players' NFL games tick down in real time, and the board knows who is still to play.
 
+**Swings** price every NFL play your starters are in: "Ja'Marr Chase, 42-yard touchdown. Your
+chances: 38% to 61%." Each matchup becomes a win-probability line from kickoff to the final whistle,
+with a sweat meter while it's close, and phone alerts for the big swings, the moment you become the
+favourite, and the final. Every past week is rebuilt too, so the league has an all-time board of its
+greatest comebacks, cruellest collapses and wildest games.
+
 <br />
 
 ### A record book that keeps itself
@@ -182,6 +188,7 @@ roster lines the sideline, and the team's own account posts big games and final 
 | **Analytics** | Your league's whole history as tables you can explore, or ask in plain English. |
 | **Weekly Report** | Playoff odds from 10,000 simulated seasons, coaching efficiency, points left on the bench. |
 | **Next Gen** | Consistency, explosiveness, clutch and luck for every manager. |
+| **Manager DNA** | A scouting report on every manager from their whole history: lineup IQ, a trade ledger judged by what happened after, the pickups and the ones that got away, draft habits, luck, nerve, and an archetype ("The Bench Disaster: 1,721 points left on the bench"). |
 | **Drafts and Trade Tree** | Every pick, and every trade followed forward through everything it became. |
 | **Media** | Real NFL news, the injury report and waiver trends, side by side with your league. |
 | **Constitution** | Your league's rules, written in the app, every version kept. |
@@ -352,6 +359,7 @@ The caps need Redis, which the AI desk already uses.
 | `ADMIN_PASSWORD` | The admin panel. Set this before going public. |
 | `ANTHROPIC_API_KEY` | AI desk, chat and plain-English analytics. |
 | `ELEVENLABS_API_KEY` | League Wrapped's generated music. Optional: without it, Wrapped plays its built-in soundtrack. |
+| `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` + `VAPID_SUBJECT` | Phone notifications for swing alerts. Make a pair with `npx web-push generate-vapid-keys`; the subject is a `mailto:` address you read. Optional: without them the alert button doesn't show. |
 | `BLOB_READ_WRITE_TOKEN` | Keeping League Wrapped's music, so each piece is paid for once. Set by connecting a Vercel Blob store. |
 | `ELEVENLABS_MONTHLY_CHARS_PER_LEAGUE` + `ELEVENLABS_MONTHLY_CHARS_TOTAL` | Monthly caps on recorded voices (12,000 and 36,000 characters). Optional. |
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | Saving anything in production. Or `REDIS_URL` for a `rediss://` connection string. |

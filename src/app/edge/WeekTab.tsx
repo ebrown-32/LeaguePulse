@@ -15,6 +15,7 @@
 
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { InfoTip } from '@/components/ui/Hint';
 import { eligible, expected, grade, lineupForWeek, nextMatchup, ordinal, sidelined, startValue, type Player } from '@/lib/edge/metrics';
 import WeekCalendar from './WeekCalendar';
 import { Face, InjuryTag, MatchupChip, PosTag, TeamFace, Tile, card, label, n1, useEdge } from './parts';
@@ -46,7 +47,7 @@ export default function WeekTab() {
       <div className="space-y-4">
       <div className={cn(card, 'p-5')}>
         <h3 className="font-display text-[20px] font-black">Which team is yours?</h3>
-        <p className="mt-1 text-[13px] text-muted-foreground">Pick it once and The Edge works your week: the lineup calls, the matchup, the wire.</p>
+
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {r.teams.map(t => (
             <button key={t.rosterId} type="button" onClick={() => setMine(t.rosterId)} className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-left hover:border-primary/60 hover:bg-primary/5">
@@ -126,7 +127,6 @@ export default function WeekTab() {
           Left out because they&apos;re listed as not playing: {benchedOut.map(p => `${p.name} (${p.inj}, would project ${n1(p.proj)})`).join(', ')}.
         </p>
       )}
-      {r.locked.length > 0 && <p className="text-[12px] text-muted-foreground">Week {r.week} is under way: players whose games have kicked off are locked where they are.</p>}
 
       <section>
         <h3 className={label}>The calls</h3>
@@ -183,8 +183,7 @@ export default function WeekTab() {
         </section>
 
         <aside className={cn(card, 'h-fit p-4')}>
-          <h3 className={label}>On the wire</h3>
-          <p className="mt-0.5 text-[11.5px] text-muted-foreground">Free agents who project over someone in your best lineup.</p>
+          <h3 className={cn(label, 'flex items-center gap-1.5')}>On the wire<InfoTip>Free agents who project over someone in your best lineup.</InfoTip></h3>
           <ul className="mt-2 space-y-1">
             {wire.map(({ p, over, gain }) => (
               <li key={p.id}>

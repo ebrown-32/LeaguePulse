@@ -65,6 +65,17 @@ export async function weekForecasts(
     leagueCalibration(leagueId),
   ]);
 
+  // The game clock for games in progress (ESPN's): how much of each team's game is left.
+  const left = new Map<string, number>();
+  if (phase === 'live') {
+    const [{ espnScoreboard }, { gameLeft, sleeperTeam }] = await Promise.all([import('@/lib/live/espn'), import('@/lib/live/swing')]);
+    for (const g of await espnScoreboard().catch(() => [])) {
+      if (g.state !== 'in') continue;
+      const l = gameLeft(g.period, g.clock);
+      left.set(sleeperTeam(g.home.abbr), l); left.set(sleeperTeam(g.away.abbr), l);
+    }
+  }
+
   const userById = new Map<string, any>((users ?? []).map((u: any) => [u.user_id, u]));
   const rosterById = new Map<number, any>(rosters.map((r: any) => [r.roster_id, r]));
 
@@ -102,6 +113,7 @@ export async function weekForecasts(
           projected: proj.get(id) ?? null,
           actual: playerPhase === 'played' || playerPhase === 'playing' ? Number(pts[id] ?? 0) : null,
           phase: playerPhase,
+          ...(playerPhase === 'playing' && nflTeam && left.has(nflTeam) ? { left: left.get(nflTeam)! } : {}),
         };
       });
   };

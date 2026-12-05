@@ -6,7 +6,7 @@
  *              and kept: a rivalry billed on Tuesday is still the rivalry on Sunday.
  *   The hype   The Desk Weekly opens with a trailer for next week's (lib/ai/podcast), both
  *              stadiums dress for it (banners in both teams' colours, RIVALRY WEEK on the boards),
- *              and the rivalries page and Pick'em lead with it.
+ *              and the rivalries page leads with it.
  *   The shame  once the week is final, the loser's stadium has a plane circling it for a week,
  *              towing the winner's banner. Settled the first time anyone asks after the final
  *              whistle (the stadium, the Desk, the cron), from the real scores.
@@ -18,6 +18,7 @@
 import 'server-only';
 import { getLeagueMatchups, getLeagueRosters, getLeagueUsers } from '@/lib/api';
 import { getRedis } from '@/lib/redisClient';
+import { shameOf } from './rivalryShame';
 import { weekPhase } from '@/lib/nflSchedule';
 import { teamAvatar } from '@/lib/teamAvatar';
 import { fetchRivalriesData, finishedSeries } from '@/lib/rivalries';
@@ -47,8 +48,6 @@ export interface RivalryWeek {
 export interface Shame { by: string; byUserId: string; byColor: string; loser: string; season: string; week: number; score: [number, number]; until: string }
 
 const KEY = (league: string, season: string, week: number) => `lp_rivalry_week:${league}:${season}:${week}`;
-const SHAME = 'lp_rivalry_shame';
-const SHAME_MS = 7 * 24 * 3_600_000;
 /** Colours for a side with none of its own, by its id, so it's the same every time. */
 const FALLBACK = ['#E0352B', '#2F6FED', '#F2A900', '#16A34A', '#9333EA', '#EA580C', '#0891B2', '#DB2777'];
 const fallbackColor = (id: string) => FALLBACK[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % FALLBACK.length];
@@ -161,27 +160,13 @@ async function settle(leagueId: string, rw: RivalryWeek): Promise<RivalryWeek> {
   const pts = new Map<number, number>((rows ?? []).map((x: any) => [x.roster_id, Number(x.points ?? 0)]));
   // No scores at all is a failed read, not a result.
   if (rw.games.some(g => !pts.get(g.a.rosterId) && !pts.get(g.b.rosterId))) return rw;
-  const r = getRedis().client;
-  let shame: Record<string, Shame> = {};
-  try { shame = JSON.parse((await r?.get(SHAME)) ?? '{}'); } catch { /* none */ }
   const settledAt = rw.settledAt ?? new Date().toISOString();
-  const until = new Date(Date.parse(settledAt) + SHAME_MS).toISOString();
   const games = rw.games.map(g => {
     const a = pts.get(g.a.rosterId) ?? 0, b = pts.get(g.b.rosterId) ?? 0;
-    const winner = a === b ? null : a > b ? g.a.userId : g.b.userId;
-    // This game's banner, counted afresh: off both stadiums, then up over the loser's.
-    for (const id of [g.a.userId, g.b.userId]) if (shame[id]?.season === rw.season && shame[id]?.week === rw.week) delete shame[id];
-    if (winner) {
-      const [w, l] = winner === g.a.userId ? [g.a, g.b] : [g.b, g.a];
-      shame[l.userId] = { by: w.teamName, byUserId: w.userId, byColor: w.color, loser: l.teamName, season: rw.season, week: rw.week, score: [Math.max(a, b), Math.min(a, b)], until };
-    }
-    return { ...g, winner, final: { a, b } };
+    return { ...g, winner: a === b ? null : a > b ? g.a.userId : g.b.userId, final: { a, b } };
   });
   const done = { ...rw, games, settled: true, settledAt };
-  await Promise.all([
-    r?.set(KEY(leagueId, rw.season, rw.week), JSON.stringify(done)),
-    r?.set(SHAME, JSON.stringify(shame)),
-  ]).catch(() => {});
+  await getRedis().client?.set(KEY(leagueId, rw.season, rw.week), JSON.stringify(done)).catch(() => {});
   return done;
 }
 
@@ -194,8 +179,8 @@ export interface RivalryNow {
 
 /** This week's rivalries and last week's results, settling last week's as it goes. */
 export async function rivalryNow(): Promise<RivalryNow> {
-  const [{ pickemSeason }] = await Promise.all([import('./pickem')]);
-  const s = await pickemSeason();
+  const { leagueSeason } = await import('./leagueSeason');
+  const s = await leagueSeason();
   const w = Math.max(1, s.nflWeek);
   const thisPhase = await weekPhase(s.season, w).catch(() => 'upcoming');
   // The billing: this week's rivalries until it's final; while it's being played, next week's are
@@ -213,8 +198,8 @@ export async function rivalryNow(): Promise<RivalryNow> {
 
 /** The rivalries of one week, for the Desk: `week` is the week coming up after the episode's. */
 export async function rivalryFor(week: number): Promise<RivalryWeek | null> {
-  const { pickemSeason } = await import('./pickem');
-  const s = await pickemSeason();
+  const { leagueSeason } = await import('./leagueSeason');
+  const s = await leagueSeason();
   const rw = await rivalryWeek(s.leagueId, s.season, week).catch(() => null);
   return rw?.games.length ? rw : null;
 }
@@ -234,11 +219,5 @@ export async function dressingFor(userId: string): Promise<Dressing> {
     const [w, l] = mine ? [g.series.aWins, g.series.bWins] : [g.series.bWins, g.series.aWins];
     rivalry = { week: now.upcoming.week, opponent: (mine ? g.b : g.a).teamName, opponentColor: (mine ? g.b : g.a).color, label: g.label, record: `${w}-${l}${g.series.ties ? `-${g.series.ties}` : ''}` };
   }
-  let shame: Shame | null = null;
-  try {
-    const all = JSON.parse((await getRedis().client?.get(SHAME)) ?? '{}') as Record<string, Shame>;
-    const s = all[userId];
-    if (s && Date.parse(s.until) > Date.now()) shame = s;
-  } catch { /* none */ }
-  return { rivalry, shame };
+  return { rivalry, shame: shameOf(now.last, userId) };
 }

@@ -17,6 +17,7 @@
  * here for the session, and a card starts fetching the moment it is touched.
  */
 
+import SwingPanel from '@/components/swing/SwingPanel';
 import MatchupStadium from './MatchupStadium';
 import { useCallback, useEffect, useState } from 'react';
 import { lockScroll } from '@/lib/scrollLock';
@@ -251,6 +252,10 @@ export default function MatchupDetailModal({
                         forecast={live.forecast} lines={live.lines}
                       />
                     ) : <Empty>No forecast for this pairing this week.</Empty>
+                  )}
+                  {/* The swings, play by play once it's under way; where it stands before. */}
+                  {tab === 'forecast' && live && (
+                    <SwingPanel week={live.week} a={target.a.userId} b={target.b.userId} className="mt-5 border-t border-border pt-4" />
                   )}
 
                   {tab === 'history' && (

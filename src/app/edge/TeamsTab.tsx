@@ -12,6 +12,7 @@
 
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { InfoTip } from '@/components/ui/Hint';
 import { expected, lineupForWeek, POSITIONS, rankOf, teamStrength, type Pos, type TeamStrength } from '@/lib/edge/metrics';
 import { Face, MatchupChip, TeamFace, card, heat, label, n1, useEdge } from './parts';
 
@@ -100,7 +101,7 @@ export default function TeamsTab() {
       {sa && sb && (
         <section className={cn(card, 'p-4 sm:p-5')}>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="mr-auto font-display text-[18px] font-black">Head to head</h3>
+            <h3 className="mr-auto flex items-center gap-1.5 font-display text-[18px] font-black">Head to head<InfoTip>Points a game from each team&apos;s best lineup, by position. The shape sets each against the league&apos;s best.</InfoTip></h3>
             {[{ v: a, set: setA, tint: 'border-primary' }, { v: b, set: setB, tint: 'border-amber-500' }].map((s, i) => (
               <select key={i} value={s.v} onChange={e => s.set(Number(e.target.value))} aria-label={i ? 'Second team' : 'First team'}
                 className={cn('h-9 max-w-[46%] rounded-lg border-2 bg-card px-2 text-[13px] font-bold text-foreground outline-none', s.tint)}>
@@ -122,7 +123,6 @@ export default function TeamsTab() {
                   </div>
                 );
               })}
-              <p className="pt-1 text-[11.5px] text-muted-foreground">Points a game from each team&apos;s best lineup, by position. The shape sets each against the league&apos;s best at it.</p>
             </div>
           </div>
 

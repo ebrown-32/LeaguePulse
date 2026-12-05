@@ -240,9 +240,6 @@ e.g. "[scoffs] Eighty-eight points. That's not a team, that's a cry for help."
 e.g. "So the trade itself was actually..." then "[interrupting] Don't. Do not defend that trade."
 Nothing else goes in brackets. The cues count toward the length, so don't pile them up.
 
-If the context has a PICK'EM section, somebody roasts the week's worst predictor by name, in a
-turn or two, wherever it lands best (a pile-on is fine). Keep it about their picks.
-
 Call managers by name. Every claim comes from the league context above: the
 scores, records and moves are the real ones. Each chapter's ref must point at the thing it's
 about.
@@ -397,11 +394,8 @@ async function writeEpisode(brief: Awaited<ReturnType<typeof buildLeagueBrief>>,
   const snap = await weekSnapshot(brief, target);
   if (!snap.games.length) throw new Error(`Week ${target} has no finished games on record.`);
   // Next week's grudge match, for a trailer: only on the latest week's episode (a look back is set
-  // in the past), and only when the schedule has one (lib/rivalryWeek). And the week's Pick'em.
-  const [rivalry, pickem] = await Promise.all([
-    target === latest ? rivalryVisual(target + 1) : Promise.resolve(null),
-    import('@/lib/pickem').then(m => m.pickemForDesk(target)).catch(() => null),
-  ]);
+  // in the past), and only when the schedule has one (lib/rivalryWeek).
+  const rivalry = target === latest ? await rivalryVisual(target + 1) : null;
   const refsOf = references(snap.games, snap.table, snap.moves, rivalry);
   const rivalryText = rivalry ? [
     `NEXT WEEK'S RIVALRY (week ${rivalry.week}: the schedule is set, the game hasn't been played): ${rivalry.a.team} vs ${rivalry.b.team}, a ${rivalry.label.toLowerCase()}.`,
@@ -410,7 +404,7 @@ async function writeEpisode(brief: Awaited<ReturnType<typeof buildLeagueBrief>>,
     ...rivalry.reasons,
   ].filter(Boolean).join('\n') : '';
   const ctx: Brief = {
-    context: `${GAME_STATUS_NOTE}${rivalry ? ' The one exception: next week\'s rivalry game below, which is on the schedule, previewed but never decided.' : ''}\n\nLEAGUE CONTEXT FOR THIS EPISODE (the complete, authoritative record of week ${target}):\n\n${snap.text}${pickem ? `\n\n${pickem}` : ''}${rivalryText ? `\n\n${rivalryText}` : ''}`,
+    context: `${GAME_STATUS_NOTE}${rivalry ? ' The one exception: next week\'s rivalry game below, which is on the schedule, previewed but never decided.' : ''}\n\nLEAGUE CONTEXT FOR THIS EPISODE (the complete, authoritative record of week ${target}):\n\n${snap.text}${rivalryText ? `\n\n${rivalryText}` : ''}`,
     refs: refsOf.text,
     focus: `Write the episode for week ${target}: a recap of that week, for the managers in this league, as if it had just been played. Week ${target + 1} and anything after it doesn't exist yet${rivalry ? ', apart from the rivalry trailer' : ''}.`,
     rivalry: Boolean(rivalry),

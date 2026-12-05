@@ -54,10 +54,10 @@ export default function EdgeHub({ hosted }: { hosted: boolean }) {
     fetch('/api/edge/research').then(async res => { const d = await res.json(); if (!res.ok) throw new Error(d?.error || 'Could not load'); return d as Research; })
       .then(d => {
         setR(d);
-        // The team chosen here before; else the one picked for Pick'em.
+        // The team chosen here before; else the one picked on Game Day.
         const saved = Number(store.get(TEAM_KEY));
-        const pickem = store.get('lp_pickem_team');
-        const t = d.teams.find(x => x.rosterId === saved) ?? d.teams.find(x => x.userId === pickem);
+        const gameDay = store.get('lp_my_team_v1');
+        const t = d.teams.find(x => x.rosterId === saved) ?? d.teams.find(x => x.userId === gameDay);
         if (t) setMineState(t.rosterId);
       })
       .catch(e => setError(e instanceof Error ? e.message : 'Could not load'));

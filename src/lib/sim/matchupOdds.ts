@@ -36,7 +36,7 @@
  * calibration's `inflation` term restores, measured the same way per league.
  */
 
-import { DEFAULT_CALIBRATION, type Calibration } from './calibration';
+import { DEFAULT_CALIBRATION, type Calibration } from './calibrationDefaults.ts';
 
 /** Floor, so a lineup with one player left never reads as a certainty. */
 const MIN_TEAM_SD = 1.5;
@@ -54,6 +54,23 @@ export interface StarterLine {
   /** Points already banked, final or so far. Null when the player has not played. */
   actual: number | null;
   phase: PlayerPhase;
+  /**
+   * While `playing`: the share of their NFL game still to come, 0 to 1, from the game clock
+   * (ESPN's). Known, the rest of the game is forecast from it: expected points in proportion, the
+   * spread shrinking with the square root, so a lead late in the fourth quarter is worth what it
+   * should be. Left out (no clock to hand), the older rule stands.
+   */
+  left?: number;
+}
+
+/** What a starter in a game in progress still has to come: mean and spread. */
+function stillToCome(s: StarterLine, c: Calibration): { mean: number; sd: number } {
+  if (s.projected === null) return { mean: 0, sd: 0 };
+  if (typeof s.left === 'number' && Number.isFinite(s.left)) {
+    const left = Math.max(0, Math.min(1, s.left));
+    return { mean: expectedPoints(s.projected, c) * left, sd: playerSd(s.projected, c) * Math.sqrt(left) };
+  }
+  return { mean: Math.max(0, expectedPoints(s.projected, c) - (s.actual ?? 0)), sd: playerSd(s.projected, c) * 0.7 };
 }
 
 export interface SideForecast {
@@ -103,9 +120,8 @@ export function finalDistribution(s: StarterLine, c: Calibration): { mean: numbe
   if (s.phase === 'played') return { mean: s.actual ?? 0, sd: 0 };
   if (s.phase === 'bye') return null;
   if (s.phase === 'playing') {
-    const banked = s.actual ?? 0;
-    if (s.projected === null) return { mean: banked, sd: 0 };
-    return { mean: banked + Math.max(0, expectedPoints(s.projected, c) - banked), sd: playerSd(s.projected, c) * 0.7 };
+    const rest = stillToCome(s, c);
+    return { mean: (s.actual ?? 0) + rest.mean, sd: rest.sd };
   }
   if (s.projected === null) return null;
   return { mean: expectedPoints(s.projected, c), sd: playerSd(s.projected, c) };
@@ -132,13 +148,11 @@ export function forecastSide(starters: StarterLine[], c: Calibration): SideForec
       // projection is not expected to give any back. Sleeper gives no game
       // clock, so the spread is taken as most of a full game's rather than
       // guessed down to a quarter's.
-      const banked = s.actual ?? 0;
-      pointsSoFar += banked;
+      pointsSoFar += s.actual ?? 0;
       startersLeft++;
-      if (s.projected !== null) {
-        mean += Math.max(0, expectedPoints(s.projected, c) - banked);
-        variance += (playerSd(s.projected, c) * 0.7) ** 2;
-      }
+      const rest = stillToCome(s, c);
+      mean += rest.mean;
+      variance += rest.sd ** 2;
       continue;
     }
 
@@ -193,7 +207,7 @@ export function forecastMatchup(
 }
 
 /** Abramowitz and Stegun 7.1.26, accurate to about 1e-7. Plenty here. */
-function normalCdf(z: number): number {
+export function normalCdf(z: number): number {
   const sign = z < 0 ? -1 : 1;
   const x = Math.abs(z) / Math.SQRT2;
   const t = 1 / (1 + 0.3275911 * x);
