@@ -1319,6 +1319,9 @@ function ScriptedCamera() {
   return null;
 }
 
+/** One fan in this many has come to see the visitors. */
+const VISITING_FANS = 20;
+
 function Scene({ facilities: f, fill, lots: lotsFill, visitors, field, color: identity, name, teamName, logo, look: chosen, hour, quality, live, focus, photo, view, franchiseId, onLegend, sideline, fans, week, partners, namedAs }: StadiumProps & { hour: number; quality: Quality; onLegend?: (l: FranchiseLegend) => void }) {
   const lots = lotsFill ?? fill;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1329,8 +1332,13 @@ function Scene({ facilities: f, fill, lots: lotsFill, visitors, field, color: id
   const tone = useMemo(() => ({ horizon: sky.sky, zenith: sky.zenith, sun: sky.sun, glow: sky.sunColor, night: sky.night }), [hour]); // eslint-disable-line react-hooks/exhaustive-deps
   const bp = useMemo(() => blueprint(look.style, f), [look.style, f]);
   const p = useMemo(() => palette(look, color), [look, color]);
-  // The visitors' fans: about one in five, in their team's color.
-  const crowdColors = useMemo(() => (visitors ? [...p.crowd, ...Array.from({ length: Math.max(1, Math.round(p.crowd.length / 4)) }, () => new Color(visitors))] : p.crowd), [p, visitors]);
+  // The visitors' fans: about one in twenty, in their team's color, whatever the home palette's size
+  // (its colors repeated to make up the rest, so their own mix doesn't change).
+  const crowdColors = useMemo(() => {
+    if (!visitors) return p.crowd;
+    const repeat = Math.max(1, Math.round((VISITING_FANS - 1) / p.crowd.length));
+    return [...Array.from({ length: repeat }, () => p.crowd).flat(), new Color(visitors)];
+  }, [p, visitors]);
   const crowdHex = useMemo(() => crowdColors.map(c => `#${c.getHexString()}`), [crowdColors]);
   const o = bp.outline;
   const team = teamName || name;
