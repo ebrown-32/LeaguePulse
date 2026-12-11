@@ -17,7 +17,8 @@
 
 import { getRedis } from '@/lib/redisClient';
 import { ensureArchive, T } from '@/lib/archive/db';
-import { simulate, franchiseValue, DAY, REBALANCED_AT, type Decision, type EconomyState, type GameDay } from './economy';
+import { simulate, franchiseValue, DAY, REBALANCED_AT, type Decision, type Earning, type EconomyState, type GameDay } from './economy';
+import { pickemWinnings, PICKEM_LAST_WEEK, PICKEM_SEASON, type PickemCard } from './pickemWinnings';
 import { chooseHost, type MeetingResult, type TeamGame } from '@/lib/franchise/venue';
 import { DEMO_BANKROLL, DEMO_SLUG } from '@/lib/demo/site';
 import { TRACKS } from './catalog';
@@ -174,8 +175,64 @@ export async function decisionsOf(franchiseId: string): Promise<Decision[]> {
 export async function recordDecision(franchiseId: string, d: Decision): Promise<void> {
   const r = getRedis().client;
   if (!r) throw new Error('Storage is not configured');
-  const log = await decisionsOf(franchiseId);
+  // Read here, not through decisionsOf: if storage can't be read this has to fail, not take it for an
+  // empty log and save this one decision over the franchise's whole history.
+  const raw = await r.get(LOG(franchiseId));
+  const log = raw ? JSON.parse(raw) as Decision[] : [];
   await r.set(LOG(franchiseId), JSON.stringify([...log, d].slice(-LOG_MAX)));
+}
+
+const WINNINGS = `tycoon_pickem:${PICKEM_SEASON}`;
+const winnings = new Map<string, Record<string, Earning[]>>();
+
+/**
+ * Every franchise's Pick'em winnings (pickemWinnings.ts), from the league's storage: worked out from
+ * the stored cards the first time, then kept for good. Only a full answer is kept; if something
+ * can't be read, this request goes without them (a smaller bank, never a bigger one) and the next
+ * tries again.
+ */
+async function winningsOf(site: string): Promise<Record<string, Earning[]>> {
+  const had = winnings.get(site);
+  if (had) return had;
+  try {
+    const r = getRedis().client;
+    if (!r) return {};
+    const kept = await r.get(WINNINGS);
+    const out = kept ? JSON.parse(kept) as Record<string, Earning[]> : await workOutWinnings();
+    if (!kept) await r.set(WINNINGS, JSON.stringify(out));
+    winnings.set(site, out);
+    return out;
+  } catch (err) {
+    console.error('[tycoon] Pick\'em winnings', err instanceof Error ? err.message : err);
+    return {};
+  }
+}
+
+async function workOutWinnings(): Promise<Record<string, Earning[]>> {
+  const { getCurrentLeagueId } = await import('@/config/league');
+  const { getLeagueInfo, getLeagueMatchups, getAllLinkedLeagueIds } = await import('@/lib/api');
+  // The league as it was that season: its id changes every year.
+  const current = await getCurrentLeagueId();
+  let leagueId: string | null = null;
+  for (const id of new Set([current, ...await getAllLinkedLeagueIds(current)])) {
+    if (Number((await getLeagueInfo(id))?.season) === PICKEM_SEASON) { leagueId = id; break; }
+  }
+  if (!leagueId) throw new Error(`no ${PICKEM_SEASON} season found`);
+  const league = leagueId;
+  const weeks = Array.from({ length: PICKEM_LAST_WEEK }, (_, i) => i + 1);
+  const cards = await getRedis().client!.mget(weeks.map(w => `lp_pickem:${league}:${PICKEM_SEASON}:${w}`));
+  return pickemWinnings(await Promise.all(weeks.filter(w => cards[w - 1]).map(async week => {
+    const pairs = new Map<number, { roster_id: number; points?: number }[]>();
+    for (const m of await getLeagueMatchups(league, week)) {
+      if (m.matchup_id != null) pairs.set(m.matchup_id, [...(pairs.get(m.matchup_id) ?? []), m]);
+    }
+    const results = [...pairs].filter(([, p]) => p.length === 2).map(([matchupId, [a, b]]) => {
+      const x = Number(a.points ?? 0), y = Number(b.points ?? 0);
+      return { matchupId, winner: x === y ? null : x > y ? a.roster_id : b.roster_id };
+    });
+    if (!results.some(g => g.winner !== null)) throw new Error(`no results for week ${week}`);
+    return { week, at: weekFinal(PICKEM_SEASON, week), cards: JSON.parse(cards[week - 1]!) as Record<string, PickemCard>, results };
+  })));
 }
 
 /** A franchise's economy as of now, or null when the league has no archive yet. */
@@ -187,7 +244,7 @@ export async function economyOf(site: string, franchiseId: string, now = Date.no
   // A franchise that has left the league stops a week after its last game.
   const end = last && last.season < inputs.latestSeason ? Math.min(now, last.at + 7 * DAY) : now;
   return simulate({
-    games, decisions: await decisionsOf(franchiseId), titles: inputs.titles.get(franchiseId) ?? [],
+    games, decisions: await decisionsOf(franchiseId), earnings: (await winningsOf(site))[franchiseId] ?? [], titles: inputs.titles.get(franchiseId) ?? [],
     start: first ? kickoff(first.season) : end, now: end, grandfatherBefore: REBALANCED_AT,
     // The demo's owners put in their bankroll each season (lib/demo/site), the day after its first
     // week: after the old front office's off-season, which sweeps the bank down to a reserve.

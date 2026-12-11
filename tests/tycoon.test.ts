@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { simulate, projectGame, startingState, fairPrices, franchiseValue, shop, DAY, PROMOS, PROMO_MAX, BIG_GAME, type GameDay, type Decision } from '../src/lib/tycoon/economy.ts';
+import { simulate, projectGame, startingState, fairPrices, franchiseValue, shop, DAY, PROMOS, PROMO_MAX, BIG_GAME, PAID_FIRST_AT, type GameDay, type Decision } from '../src/lib/tycoon/economy.ts';
+import { cardPoints, pickemWinnings } from '../src/lib/tycoon/pickemWinnings.ts';
 import { facilityStats, nextLevel, EMPTY_FACILITIES } from '../src/lib/tycoon/catalog.ts';
 
 const start = Date.UTC(2026, 8, 9);
@@ -199,4 +200,34 @@ test('a Game of the Week all but sells out and earns more, home and away; gougin
   const fair = fairPrices(s0);
   const gouged = projectGame(s0, { ...fair, ticket: fair.ticket * 3 }, { big: true });
   assert.ok(gouged.fill < 0.6, `fill ${gouged.fill}`);
+});
+
+test('whatever the bank says is affordable gets built, payday included', () => {
+  const open = Date.UTC(2026, 8, 10); // game days fall on the first moment of a Tuesday, as in the league
+  const games = Array.from({ length: 17 }, (_, i): GameDay => ({ ...season('W')[0], key: `2026-${i + 1}`, week: i + 1, at: open + (i * 7 + 5) * DAY, home: i % 2 === 0 }));
+  let needed = 0;
+  for (let ticket = 10; ticket <= 60; ticket += 1) {
+    const prices: Decision = { at: open + DAY, kind: 'prices', prices: { ticket, concession: 8, parking: 12 } };
+    const at = (now: number, more: Decision[] = []) => simulate({ games, decisions: [prices, ...more], start: open, now });
+    for (const g of games.filter(x => x.at >= PAID_FIRST_AT)) {
+      const now = g.at + 15 * 3_600_000, bank = at(now), monday = at(g.at - 1).vc;
+      for (const item of shop(bank)) {
+        if (!item.next?.affordable) continue;
+        if (item.next.cost > monday) needed++; // only that day's money covers it
+        const after = at(now + 60_000, [{ at: now, kind: 'build', track: item.track }]);
+        assert.equal(after.facilities[item.track], item.level + 1, `${item.track}, $${ticket} tickets, week ${g.week}`);
+        assert.ok(Math.abs(bank.vc - item.next.cost - after.vc) <= 1);
+      }
+    }
+  }
+  assert.ok(needed > 0, 'the case this is for came up');
+});
+
+test('what Pick’em paid stays paid', () => {
+  const results = [{ matchupId: 1, winner: 1 }, { matchupId: 2, winner: 4 }, { matchupId: 3, winner: null }];
+  assert.equal(cardPoints({ picks: { 1: 1, 2: 4, 3: 5 }, lock: 1, odds: { 1: 0.6, 2: 0.2 } }, results), 5);
+  const won = pickemWinnings([{ week: 1, at: start + 5 * DAY, results, cards: { me: { picks: { 1: 1 } }, sim: { picks: { 1: 1 }, auto: true }, wrong: { picks: { 1: 2 } } } }]);
+  assert.deepEqual(Object.keys(won), ['me']);
+  const o = { games: season('W'), decisions: [], start, now: start + 6 * DAY };
+  assert.equal(simulate({ ...o, earnings: won.me }).vc - simulate(o).vc, 25);
 });

@@ -3,7 +3,7 @@
 /**
  * The manager's weekly round, at the foot of the manage page:
  *
- *   Payday       what the franchise earned since the last visit, collected
+ *   Payday       what the franchise earned since it was last collected, into the bank
  *   Promo night  the weekly minigame: a promotion run at the next home game
  *
  * Payday is read from the franchise's own history; a promotion is a decision the
@@ -23,8 +23,8 @@ import type { Tycoon } from './FranchiseHQ';
 const EASE = [0.22, 1, 0.36, 1] as const;
 const SEEN = (id: string) => `lp_hq_seen:${id}`;
 
-export default function GamePlan({ franchiseId, t, url, auth, reload, hue }: {
-  franchiseId: string; t: Tycoon; url: string; auth: Record<string, string> | null; reload: () => void; hue: string;
+export default function GamePlan({ t, pay, url, auth, reload, hue }: {
+  t: Tycoon; pay: Pay; url: string; auth: Record<string, string> | null; reload: () => void; hue: string;
 }) {
   const b = t.books!;
   const [playing, setPlaying] = useState(false);
@@ -41,7 +41,7 @@ export default function GamePlan({ franchiseId, t, url, auth, reload, hue }: {
   return (
     <section aria-label="This week" className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Payday franchiseId={franchiseId} t={t} hue={hue} />
+        <Payday t={t} pay={pay} hue={hue} />
         <PromoCard promo={b.promo} onPlay={() => { setError(''); setPlaying(true); }} />
       </div>
       {error && <p className="text-[13px] font-medium text-destructive">{error}</p>}
@@ -70,63 +70,77 @@ function Card({ icon: Icon, kicker, children, glow = false }: { icon: React.Comp
   );
 }
 
-const vcText = cash;
+export interface Pay { /** Earned and not collected yet. */ waiting: number; /** When it was last collected. */ since: number; collect: () => void }
 
-/** What came in since the last visit, collected with a flourish. Kept per browser. */
-function Payday({ franchiseId, t, hue }: { franchiseId: string; t: Tycoon; hue: string }) {
-  const vc = t.books!.vc;
-  const [seen, setSeen] = useState<{ vc: number; at: number } | null | undefined>(undefined);
-  const [collecting, setCollecting] = useState(false);
+/**
+ * What the franchise has earned since its manager last collected. The economy banks everything the
+ * day it's earned; on the manage page it's held back from the balance until it's collected, so
+ * collecting is what moves the bank. Where it was last collected is kept per browser (a new one
+ * starts with everything in the bank).
+ */
+export function usePayday(franchiseId: string, vc: number | null) {
+  const [seen, setSeen] = useState<{ vc: number; at: number } | null>(null);
+  const put = useCallback((s: { vc: number; at: number }) => {
+    try { localStorage.setItem(SEEN(franchiseId), JSON.stringify(s)); } catch { /* private mode: for this visit */ }
+    setSeen(s);
+  }, [franchiseId]);
   useEffect(() => {
-    let s: { vc: number; at: number } | null = null;
-    try { s = JSON.parse(localStorage.getItem(SEEN(franchiseId)) ?? 'null'); } catch { /* none */ }
-    // First visit: nothing to collect yet, just remember where things stand.
-    if (!s) { s = { vc, at: Date.now() }; try { localStorage.setItem(SEEN(franchiseId), JSON.stringify(s)); } catch { /* ignore */ } }
-    setSeen(s);
-  }, [franchiseId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const earned = seen ? Math.round(vc - seen.vc) : 0;
-  const since = seen ? t.games.filter(g => (g.at ?? 0) > seen.at) : [];
-  const wins = since.filter(g => g.result === 'W').length;
-  const remember = useCallback(() => {
-    const s = { vc, at: Date.now() };
-    try { localStorage.setItem(SEEN(franchiseId), JSON.stringify(s)); } catch { /* ignore */ }
-    setSeen(s);
-  }, [franchiseId, vc]);
-  // Spent more than came in (a build, a quiet offseason): nothing to collect, start counting again.
-  useEffect(() => { if (seen && earned < 0) remember(); }, [seen, earned, remember]);
+    if (vc === null) return;
+    if (!seen) {
+      let s: { vc: number; at: number } | null = null;
+      try { s = JSON.parse(localStorage.getItem(SEEN(franchiseId)) ?? 'null'); } catch { /* none */ }
+      put(s && Number.isFinite(s.vc) && Number.isFinite(s.at) ? s : { vc, at: Date.now() });
+    } else if (vc < seen.vc) put({ ...seen, vc }); // upkeep took it below where it was: nothing waiting
+  }, [franchiseId, vc, seen, put]);
+  const waiting = seen && vc !== null ? Math.max(0, vc - seen.vc) : 0;
+  return {
+    waiting, since: seen?.at ?? 0,
+    collect: () => { if (vc !== null) put({ vc, at: Date.now() }); },
+    /** After the manager's own move (a build, a signing bonus): it's the bank that changed, not what's waiting. */
+    moved: (now: number) => { if (seen) put({ ...seen, vc: Math.max(0, now - waiting) }); },
+  };
+}
 
-  const collect = () => { setCollecting(true); setTimeout(() => { remember(); setCollecting(false); }, 1300); };
-  const ready = earned >= 1;
+/** What's waiting, collected with a flourish. */
+function Payday({ t, pay, hue }: { t: Tycoon; pay: Pay; hue: string }) {
+  // What was just collected, while the coins fly: by then the money is already in the bank.
+  const [got, setGot] = useState<{ vc: number; since: number } | null>(null);
+  useEffect(() => { if (!got) return; const id = setTimeout(() => setGot(null), 1800); return () => clearTimeout(id); }, [got]);
+  const amount = got?.vc ?? pay.waiting, from = got?.since ?? pay.since;
+  const since = t.games.filter(g => (g.at ?? 0) > from);
+  const wins = since.filter(g => g.result === 'W').length;
+  const bank = t.books!.vc;
 
   return (
-    <Card icon={Receipt} kicker="Payday" glow={ready}>
-      {ready ? (
+    <Card icon={Receipt} kicker="Payday" glow={amount >= 1}>
+      {amount >= 1 ? (
         <>
-          <p className="mt-2 font-display text-[28px] font-extrabold leading-none tabular-nums text-primary">+<Count to={earned} format={cash} /></p>
+          <p className="mt-2 font-display text-[28px] font-extrabold leading-none tabular-nums text-primary">+<Count to={amount} format={cash} /></p>
           <p className="mt-1.5 text-[12.5px] text-muted-foreground">
-            {since.length ? `${since.length} game${since.length === 1 ? '' : 's'} since you were here${wins ? `, ${wins} win${wins === 1 ? '' : 's'}` : ''}. ` : 'Merch and sponsors since you were here. '}
+            {since.length ? `${since.length} game${since.length === 1 ? '' : 's'} since you collected${wins ? `, ${wins} win${wins === 1 ? '' : 's'}` : ''}.` : 'Merch and sponsors since you collected.'}
           </p>
-          <div className="mt-auto pt-4">
-            <button onClick={collect} disabled={collecting}
+          <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+            <button onClick={() => { setGot({ vc: pay.waiting, since: pay.since }); pay.collect(); }} disabled={Boolean(got)}
               className="relative inline-flex h-9 items-center rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition hover:bg-primary/90 active:scale-[0.97]">
-              {collecting ? 'Collected!' : 'Collect'}
-              {collecting && <Coins hue={hue} />}
+              {got ? 'Collected!' : 'Collect'}
+              {got && <Coins hue={hue} />}
             </button>
+            <p className="text-[12.5px] font-semibold tabular-nums text-muted-foreground"><Count from={bank} to={bank} format={cash} /> in the bank</p>
           </div>
         </>
       ) : (
         <>
-          <p className="mt-2 font-display text-[24px] font-extrabold leading-none tabular-nums">{vcText(vc)}</p>
-          <p className="mt-1.5 text-[12.5px] text-muted-foreground">In the bank. Every game, win or lose, pays in; come back after the next one to collect.</p>
+          <p className="mt-2 font-display text-[24px] font-extrabold leading-none tabular-nums">{cash(bank)}</p>
+          <p className="mt-1.5 text-[12.5px] text-muted-foreground">In the bank. Games pay in every Tuesday, win or lose.</p>
         </>
       )}
     </Card>
   );
 }
 
-/** A number that counts up to `to`. */
-function Count({ to, format }: { to: number; format?: (n: number) => string }) {
-  const mv = useMotionValue(0);
+/** A number that counts to `to`, from nothing unless told where to start. */
+function Count({ to, from = 0, format }: { to: number; from?: number; format?: (n: number) => string }) {
+  const mv = useMotionValue(from);
   const text = useTransform(mv, v => (format ? format(v) : Math.round(v).toLocaleString('en-US')));
   useEffect(() => { const c = animate(mv, to, { duration: 1.1, ease: EASE }); return c.stop; }, [mv, to]);
   return <motion.span>{text}</motion.span>;

@@ -318,6 +318,14 @@ export const ROAD_SHARE = 0.5;
 /** When home games started driving the money (17 October 2026): builds before it are honored as made. */
 export const REBALANCED_AT = Date.UTC(2026, 9, 17);
 
+/**
+ * From this day, a day's money lands before the day's decisions, as the manager sees it: a game
+ * counts at the first moment of its Tuesday, so whatever they do that day, they do with it in the
+ * bank. Days before it replay the old way (decisions first, which lost anything bought on a payday
+ * with that day's money), so nothing in a franchise's history changes under its manager.
+ */
+export const PAID_FIRST_AT = Date.UTC(2026, 11, 11);
+
 function playGame(s: EconomyState, g: GameDay): GameReport {
   const home = g.home !== false;
   // A promotion waiting for a home game: the fans' reward, and Dollar Beer Night's dollar food.
@@ -438,21 +446,8 @@ export function simulate(o: {
   const earnings = [...(o.earnings ?? [])].sort((a, b) => a.at - b.at);
   let ei = 0;
 
-  for (let day = o.start; day <= o.now; day += DAY) {
-    const end = Math.min(day + DAY, o.now + 1);
-    if (!granted && o.grant && o.grant.at < end) {
-      granted = true;
-      move(s, o.grant.vc, o.grant.at);
-      tell(s, { at: o.grant.at, kind: 'start', title: 'Deep pockets', detail: `The owner opened the books with ${cash(o.grant.vc)} to build something special.` });
-    }
-    // Earned off the field today.
-    while (ei < earnings.length && earnings[ei].at < end) {
-      const e = earnings[ei++];
-      if (e.vc <= 0) continue;
-      move(s, e.vc, e.at);
-      tell(s, { at: e.at, kind: 'earning', title: e.title, detail: e.detail });
-    }
-    // Decisions made today, in order.
+  // The decisions made before `end`, in order.
+  const decide = (end: number) => {
     while (di < decisions.length && decisions[di].at < end) {
       const d = decisions[di++];
       // Anything else in the log (a retired feature's entries) changes nothing.
@@ -511,6 +506,23 @@ export function simulate(o: {
       move(s, -next.spec.cost, d.at); s.invested += next.spec.cost; s.facilities = { ...s.facilities, [d.track]: next.level };
       tell(s, { at: d.at, kind: 'build', title: `Built: ${next.spec.name}`, detail: `${TRACK[d.track].name}, ${next.spec.blurb}` });
     }
+  };
+
+  for (let day = o.start; day <= o.now; day += DAY) {
+    const end = Math.min(day + DAY, o.now + 1);
+    if (!granted && o.grant && o.grant.at < end) {
+      granted = true;
+      move(s, o.grant.vc, o.grant.at);
+      tell(s, { at: o.grant.at, kind: 'start', title: 'Deep pockets', detail: `The owner opened the books with ${cash(o.grant.vc)} to build something special.` });
+    }
+    // Earned off the field today.
+    while (ei < earnings.length && earnings[ei].at < end) {
+      const e = earnings[ei++];
+      if (e.vc <= 0) continue;
+      move(s, e.vc, e.at);
+      tell(s, { at: e.at, kind: 'earning', title: e.title, detail: e.detail });
+    }
+    if (day < PAID_FIRST_AT) decide(end);
     // The old front office keeps prices fair until a manager sets their own.
     if (s.autopilot) { const { exact: _, ...fair } = fairPrices(s); s.prices = fair; }
 
@@ -551,10 +563,12 @@ export function simulate(o: {
       if (streak === 3 || streak === 5) tell(s, { at: g.at, kind: 'streak', title: `${streak} straight wins`, detail: 'The bandwagon is filling up.' });
       if (streak === -3) tell(s, { at: g.at, kind: 'streak', title: 'Three losses running', detail: 'Empty seats are starting to show.' });
     }
+    if (day >= PAID_FIRST_AT) decide(end);
     if (s.vc >= milestone) { tell(s, { at: day, kind: 'milestone', title: `${cash(milestone)} in the bank`, detail: 'A war chest worth spending.' }); milestone *= 5; }
     s.days.push({ at: day, vc: Math.round(s.vc), interest: Math.round(s.interest * 10) / 10, merch: m.merch, sponsors: m.sponsors, upkeep: m.upkeep });
   }
-  s.vc = Math.round(s.vc);
+  // Down, never up: a bank shown as enough for something has to be enough when it's replayed.
+  s.vc = Math.floor(s.vc);
   return s;
 }
 

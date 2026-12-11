@@ -24,7 +24,7 @@ import { normalizeLook, type StadiumLook } from '@/lib/franchise/model';
 import { seededLook } from '@/lib/franchise/seededLook';
 import { FULLY_BUILT, lookSummary, PreviewControls, StadiumStudio } from './StadiumStudio';
 import { CHART_VARS, CrowdsChart, DemandCharts, InterestChart, RevenueChart, VCChart } from './charts';
-import GamePlan, { LevelUp } from './GamePlan';
+import GamePlan, { LevelUp, usePayday } from './GamePlan';
 import { PartnerStrip, SponsorDesk, TryOnBar, type SponsorBooks } from './Sponsors';
 import { BRAND, namedStadium, type SlotId } from '@/lib/tycoon/sponsors';
 
@@ -98,7 +98,15 @@ export default function FranchiseHQ({ franchiseId, mode, auth = null, color, tea
   const [hour, setHour] = useState<number | undefined>(undefined);
   useEffect(() => { setDraftLook(savedLook); }, [savedLook]);
   useEffect(() => { setDraftName(stadiumName ?? ''); }, [stadiumName]);
-  const [t, setT] = useState<Tycoon | null>(null);
+  const [raw, setT] = useState<Tycoon | null>(null);
+  // What's been earned waits to be collected (GamePlan's Payday): until then it isn't in the bank
+  // shown anywhere here, nor spent by the shop.
+  const pay = usePayday(franchiseId, mode === 'manage' && raw?.canManage && raw.books ? raw.books.vc : null);
+  const t = useMemo<Tycoon | null>(() => {
+    if (!raw?.books || !pay.waiting) return raw;
+    const vc = raw.books.vc - pay.waiting;
+    return { ...raw, books: { ...raw.books, vc, shop: raw.books.shop.map(i => (i.next ? { ...i, next: { ...i.next, affordable: vc >= i.next.cost } } : i)) } };
+  }, [raw, pay.waiting]);
   // An upgrade shown on the stadium before it's bought (the studio's Build tab, the Next build card),
   // the one being built, and the celebration after.
   const [buildPreview, setBuildPreview] = useState<TrackId | null>(null);
@@ -111,6 +119,11 @@ export default function FranchiseHQ({ franchiseId, mode, auth = null, color, tea
     fetch(url, { headers: auth ?? {}, cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(d => d && setT(d)).catch(() => {});
   }, [url, auth]);
   useEffect(load, [load]);
+  // After the manager's own move: the bank changes by what it cost or paid, what's waiting doesn't.
+  const reload = () => {
+    fetch(url, { headers: auth ?? {}, cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
+      .then(d => { if (!d) return; if (d.books) pay.moved(d.books.vc); setT(d); }).catch(() => {});
+  };
   // On the public page, the team itself: its roster on the stadium's home sideline.
   const [roster, setRoster] = useState<SidelinePlayer[] | null>(null);
   useEffect(() => {
@@ -165,7 +178,7 @@ export default function FranchiseHQ({ franchiseId, mode, auth = null, color, tea
     if (!r?.ok) { setBuildError(r?.status === 401 ? 'Your editing pass has expired. Open the franchise again from your LeaguePulse account.' : d?.error ?? 'That did not go through.'); return; }
     setBuildPreview(null);
     setParty({ title: d?.built ?? item.next.name, detail: `${item.name}, level ${item.level + 1} of ${item.max}` });
-    load();
+    reload();
   };
   // Shown on the stadium, which comes into view to show it.
   const previewBuild = (track: TrackId | null) => {
@@ -233,6 +246,12 @@ export default function FranchiseHQ({ franchiseId, mode, auth = null, color, tea
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/75">Franchise value</p>
             <p className="font-display text-xl font-bold tabular-nums drop-shadow sm:text-2xl">{money(t.value)}</p>
             {mode === 'manage' && t.books && <p className="text-[12.5px] font-semibold tabular-nums text-white/85"><Counter value={t.books.vc} format={cash} /> in the bank</p>}
+            {pay.waiting >= 1 && (
+              <button type="button" onClick={pay.collect}
+                className="pointer-events-auto mt-1.5 inline-flex h-8 items-center rounded-full bg-primary px-3 text-[12.5px] font-semibold tabular-nums text-primary-foreground shadow transition hover:bg-primary/90 active:scale-[0.97]">
+                Collect {cash(pay.waiting)}
+              </button>
+            )}
           </motion.div>
         </div>
         {/* Steps aside while an upgrade is previewed: the preview bar takes the bottom. */}
@@ -299,10 +318,10 @@ export default function FranchiseHQ({ franchiseId, mode, auth = null, color, tea
           </Section>
         )}
         {identity}
-        {mode === 'manage' && t.books && <ControlRoom t={tSeason} url={url} auth={auth} reload={load} canManage={t.canManage} scope={scope} />}
+        {mode === 'manage' && t.books && <ControlRoom t={tSeason} url={url} auth={auth} reload={reload} canManage={t.canManage} scope={scope} />}
         {mode === 'manage' && t.books?.sponsors && (
           <SponsorDesk books={t.books.sponsors} scope={scope} index={3} canManage={t.canManage} capacity={t.stadium.capacity} post={post}
-            reload={() => { load(); stage.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
+            reload={() => { reload(); stage.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
             previewing={tryOn} onPreview={p => { setTryOn(p); if (p) stage.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />
         )}
 
@@ -310,7 +329,7 @@ export default function FranchiseHQ({ franchiseId, mode, auth = null, color, tea
       </Sections>
 
       {/* The manager's weekly round, at the foot of the page: payday and promotion night. */}
-      {mode === 'manage' && t.books && t.canManage && <GamePlan franchiseId={franchiseId} t={t} url={url} auth={auth} reload={load} hue={hue} />}
+      {mode === 'manage' && t.books && t.canManage && <GamePlan t={t} pay={pay} url={url} auth={auth} reload={reload} hue={hue} />}
 
       <AnimatePresence>
         {party && <LevelUp key="party" {...party} hue={hue} onDone={() => { setParty(null); if (!full) stage.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />}
