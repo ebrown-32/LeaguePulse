@@ -119,8 +119,25 @@ function getEffectiveLeagueStatus(league: any, nflState: any): string {
 }
 
 function formatLeagueStatus(status: string): string {
-  const map: Record<string, string> = { pre_draft: 'Pre-Draft', drafting: 'Drafting', preseason: 'Preseason', in_season: 'In Season', post_season: 'Postseason', complete: 'Complete' };
+  const map: Record<string, string> = { pre_draft: 'Pre-Draft', drafting: 'Drafting', preseason: 'Preseason', in_season: 'In Season', post_season: 'Playoffs', complete: 'Complete' };
   return map[status] ?? 'Unknown';
+}
+
+/**
+ * Sleeper flips a league to post_season as soon as the last regular-season
+ * week is scored, days before the first playoff game. Until a playoff week
+ * has been scored, the playoffs are still ahead.
+ */
+function playoffsUnderway(league: any, nflState: any): boolean {
+  const start = Number(league.settings?.playoff_week_start) || 0;
+  if (!start) return true;
+  const scored = Number(league.settings?.last_scored_leg ?? nflState?.week - 1) || 0;
+  return scored >= start;
+}
+
+function phaseLabel(status: string, league: any, nflState: any): string {
+  if (status === 'post_season') return playoffsUnderway(league, nflState) ? 'playoffs' : 'playoffs start this week';
+  return formatLeagueStatus(status).toLowerCase();
 }
 
 function formatDraftDate(draftId: string | null): string {
@@ -145,7 +162,7 @@ function getSeasonContext(league: any, nflState: any): string | null {
     case 'drafting':    return 'Draft in progress.';
     case 'preseason':   return 'Season starting soon.';
     case 'in_season':   return 'Regular season active.';
-    case 'post_season': return 'Playoffs underway.';
+    case 'post_season': return playoffsUnderway(league, nflState) ? 'Playoffs underway.' : 'Playoffs start this week.';
     case 'complete':    return 'Season completed.';
     default:            return null;
   }
@@ -388,7 +405,7 @@ export default function Home() {
       : null;
 
   const currentSeason = nflState?.season ?? league?.season ?? '';
-  const headerSubtitle = `Season ${currentSeason}, ${formatLeagueStatus(effectiveStatus).toLowerCase()}`;
+  const headerSubtitle = `Season ${currentSeason}, ${phaseLabel(effectiveStatus, league, nflState)}`;
 
   return (
     <PageLayout
