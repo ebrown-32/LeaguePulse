@@ -53,7 +53,6 @@ export default function GameOfWeekCard({ week, onOpen, onPick, className }: {
   onPick?: (matchupId: number | null) => void;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
   const [data, setData] = useState<Payload | null | undefined>(undefined);
 
   useEffect(() => {
@@ -78,7 +77,54 @@ export default function GameOfWeekCard({ week, onOpen, onPick, className }: {
 
   if (data === undefined) return <GotwSkeleton className={className} />;
   if (!data?.pick) return null;
+  return <FeaturedGame data={data as Payload & { pick: GameOfWeek }} onOpen={onOpen} className={className} />;
+}
 
+/**
+ * Every playoff game this week, each featured like a Game of the Week: in the
+ * playoffs the bracket has already picked the games that matter. Renders
+ * nothing outside the playoffs.
+ */
+export function PlayoffGamesCards({ week, onOpen, className }: {
+  /** Defaults to the current week. */
+  week?: number;
+  onOpen: (target: MatchupTarget) => void;
+  className?: string;
+}) {
+  const [games, setGames] = useState<(Payload & { pick: GameOfWeek })[] | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => fetch(`/api/playoff-games${week ? `?week=${week}` : ''}`)
+      .then(r => r.json())
+      .then((d: { games?: (Payload & { pick: GameOfWeek })[] }) => {
+        if (cancelled) return;
+        const list = d?.games ?? [];
+        setGames(list);
+        if (list.some(g => g.live?.phase === 'live' && !g.live.forecast.settled)) timer = setTimeout(load, LIVE_REFRESH_MS);
+      })
+      .catch(() => { if (!cancelled) setGames([]); });
+    setGames(undefined);
+    load();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [week]);
+
+  if (games === undefined) return <GotwSkeleton className={className} />;
+  if (!games.length) return null;
+  return (
+    <div className={cn('space-y-6', className)}>
+      {games.map(g => <FeaturedGame key={g.pick.matchupId} data={g} onOpen={onOpen} />)}
+    </div>
+  );
+}
+
+function FeaturedGame({ data, onOpen, className }: {
+  data: Payload & { pick: GameOfWeek };
+  onOpen: (target: MatchupTarget) => void;
+  className?: string;
+}) {
+  const reduce = useReducedMotion();
   const { pick, live } = data;
   const f = live?.forecast;
   const scored = f ? f.a.pointsSoFar + f.b.pointsSoFar > 0 : false;
@@ -103,9 +149,9 @@ export default function GameOfWeekCard({ week, onOpen, onPick, className }: {
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <IconChip icon={CrownIcon} size="md" />
+            <IconChip icon={pick.round ? Trophy : CrownIcon} size="md" />
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Game of the Week</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">{pick.round ?? 'Game of the Week'}</p>
               <p className="text-[11px] text-muted-foreground">Week {pick.week}</p>
             </div>
           </div>

@@ -33,7 +33,8 @@
  * game the page no longer features.
  */
 
-import { getLeagueInfo, getLeagueRosters } from '@/lib/api';
+import { getLeagueInfo, getLeagueRosters, getPlayoffBracket } from '@/lib/api';
+import { roundLabels, standingsSeeds } from '@/lib/playoffsCore';
 import { getRedis } from '@/lib/redisClient';
 import { fetchRivalriesData, finishedSeries, type Series } from '@/lib/rivalries';
 import { weekPhase } from '@/lib/nflSchedule';
@@ -110,6 +111,8 @@ export interface GameOfWeek {
   chosenAt: string;
   /** When the rivalry line was last counted (see withFreshSeries). */
   seriesAt?: number;
+  /** A playoff game's round ("Semifinal", "Championship"), from playoffGames. */
+  round?: string;
 }
 
 const WEIGHTS: Record<GotwSignal, number> = {
@@ -179,13 +182,17 @@ const winPct = (s?: Standing) => {
   return g ? (s!.wins + s!.ties / 2) / g : 0.5;
 };
 
+type Scored = {
+  f: FixtureForecast; pA: number; projA: number; projB: number;
+  sA?: Standing; sB?: Standing; series: Series | null;
+  parts: Record<GotwSignal, number>; total: number;
+};
+
 /**
- * Score every fixture and pick one. Stores nothing, so it is safe to run for a
- * look at what would be chosen.
+ * Every fixture on the slate scored on the five signals, with what the
+ * reasons need. Null when the week has no fixtures yet.
  */
-export async function chooseGameOfWeek(
-  leagueId: string, season: string, week: number,
-): Promise<GameOfWeek | null> {
+async function scoreSlate(leagueId: string, season: string, week: number) {
   const [slate, info, rosters, rivalries] = await Promise.all([
     weekForecasts(leagueId, season, week, true),
     getLeagueInfo(leagueId).catch(() => null as any),
@@ -210,12 +217,6 @@ export async function chooseGameOfWeek(
    */
   const bubble = (s?: Standing) =>
     s ? Math.max(0, 1 - Math.abs(s.rank - (playoffTeams + 0.5)) / (n / 2)) : 0;
-
-  type Scored = {
-    f: FixtureForecast; pA: number; projA: number; projB: number;
-    sA?: Standing; sB?: Standing; series: Series | null;
-    parts: Record<GotwSignal, number>; total: number;
-  };
 
   const scored: Scored[] = await Promise.all(slate.fixtures.map(async f => {
     const [la, lb] = f.lines ?? [[], []];
@@ -253,8 +254,17 @@ export async function chooseGameOfWeek(
     s.total = (Object.keys(WEIGHTS) as GotwSignal[]).reduce((t, k) => t + WEIGHTS[k] * s.parts[k], 0);
   }
 
-  // Ties go to the earlier fixture, so the pick is stable between runs.
-  const best = [...scored].sort((x, y) => y.total - x.total || x.f.matchupId - y.f.matchupId)[0];
+  return { season, week, scored, rosters, playoffTeams, gamesPlayed };
+}
+
+type Slate = NonNullable<Awaited<ReturnType<typeof scoreSlate>>>;
+
+/** In a playoff game the bracket is the story: its round, and the two seeds. */
+interface PlayoffContext { round: string; seedA: number; seedB: number }
+
+/** One fixture as a featured game: its teams, its pre-game odds and the plain reasons to watch it. */
+function describe(slate: Slate, best: Scored, playoff?: PlayoffContext): GameOfWeek {
+  const { season, week, scored, playoffTeams, gamesPlayed } = slate;
   const { sA, sB } = best;
 
   // ── Reasons: only facts, only the notable ones, strongest first ────────────
@@ -262,6 +272,10 @@ export async function chooseGameOfWeek(
   const add = (kind: GotwSignal, text: string) =>
     reasons.push({ kind, text, weight: WEIGHTS[kind] * best.parts[kind] });
 
+  if (playoff) {
+    const [hi, lo] = [playoff.seedA, playoff.seedB].sort((x, y) => x - y);
+    reasons.push({ kind: 'playoffs', text: hi && lo ? `${playoff.round}: the ${ordinal(hi)} seed against the ${ordinal(lo)}` : playoff.round, weight: 1 });
+  }
   if (sA && sB && gamesPlayed > 0) {
     const [hiR, loR] = [sA.rank, sB.rank].sort((x, y) => x - y);
     if (sA.record === sB.record) add('records', `Both ${sA.record}`);
@@ -271,7 +285,7 @@ export async function chooseGameOfWeek(
     const bothIn = loR <= playoffTeams;
     const straddle = hiR <= playoffTeams && loR > playoffTeams;
     const bothOut = hiR > playoffTeams;
-    add('playoffs',
+    if (!playoff) add('playoffs',
       hiR === 1 && loR === 2 ? '1st against 2nd for the top seed' :
       bothIn ? `${ordinal(hiR)} against ${ordinal(loR)}, both in playoff position` :
       straddle ? `${ordinal(hiR)} against ${ordinal(loR)}, across the playoff line` :
@@ -318,6 +332,7 @@ export async function chooseGameOfWeek(
 
   return {
     season, week,
+    ...(playoff ? { round: playoff.round } : {}),
     matchupId: best.f.matchupId,
     a: team('a'), b: team('b'),
     aWinProb: best.pA,
@@ -333,6 +348,64 @@ export async function chooseGameOfWeek(
       .sort((x, y) => y.score - x.score),
     chosenAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Score every fixture and pick one. Stores nothing, so it is safe to run for a
+ * look at what would be chosen.
+ */
+export async function chooseGameOfWeek(
+  leagueId: string, season: string, week: number,
+): Promise<GameOfWeek | null> {
+  const slate = await scoreSlate(leagueId, season, week);
+  if (!slate) return null;
+  // Ties go to the earlier fixture, so the pick is stable between runs.
+  const best = [...slate.scored].sort((x, y) => y.total - x.total || x.f.matchupId - y.f.matchupId)[0];
+  return describe(slate, best);
+}
+
+/** A placement game's name, by the place it decides. */
+const PLACE: Record<number, string> = { 3: 'Third place game', 5: 'Fifth place game' };
+
+/**
+ * Every winners-bracket game on this week's slate, each described like a Game
+ * of the Week: in the playoffs there is no one game to pick, the bracket has
+ * already picked them. Title games first, then placement games. Empty outside
+ * the playoffs.
+ */
+export async function playoffGames(leagueId: string, season: string, week: number): Promise<GameOfWeek[]> {
+  const info: any = await getLeagueInfo(leagueId).catch(() => null);
+  const start = Number(info?.settings?.playoff_week_start ?? 0);
+  if (!start || week < start) return [];
+  const bracket = await getPlayoffBracket(leagueId).catch(() => null);
+  const matches: any[] = (bracket?.winners_bracket ?? []).filter((m: any) => m && m.t1 != null && m.t2 != null);
+  if (!matches.length) return [];
+  const slate = await scoreSlate(leagueId, season, week);
+  if (!slate) return [];
+
+  const rounds = Math.max(...(bracket.winners_bracket as any[]).filter(Boolean).map(m => Number(m.r) || 0));
+  const labels = roundLabels(rounds);
+  const { seeds } = standingsSeeds(slate.rosters);
+  const out: { pick: GameOfWeek; order: number }[] = [];
+  for (const m of matches) {
+    const s = slate.scored.find(x => {
+      const ids = [x.f.a.rosterId, x.f.b.rosterId];
+      return ids.includes(m.t1) && ids.includes(m.t2);
+    });
+    if (!s) continue;
+    const place = Number(m.p) || 0;
+    const round = PLACE[place] ?? (place > 5 ? `${ordinal(place)} place game` : labels[(Number(m.r) || 1) - 1] ?? 'Playoffs');
+    out.push({
+      pick: describe(slate, s, {
+        // Singular for one game of the round.
+        round: round === 'Semifinals' ? 'Semifinal' : round === 'Quarterfinals' ? 'Quarterfinal' : round,
+        seedA: seeds.get(s.f.a.rosterId) ?? 0,
+        seedB: seeds.get(s.f.b.rosterId) ?? 0,
+      }),
+      order: (place && place !== 1 ? place : 0) * 1000 + (Number(m.m) || 0),
+    });
+  }
+  return out.sort((x, y) => x.order - y.order).map(x => x.pick);
 }
 
 /**

@@ -23,6 +23,7 @@ import { IconChip, StatusPill, WinBar } from '@/components/ui/kit';
 import { SwingGlance } from '@/components/swing/SwingPanel';
 import type { Story } from '@/lib/live/swingServer';
 import SwingBoard from '@/components/swing/SwingBoard';
+import { PlayoffGamesCards } from '@/components/matchup/GameOfWeekCard';
 
 /** Per roster: win chance, projected final, starters still to play. */
 type Odds = Map<number, { winProb: number; projectedFinal: number; startersLeft: number }>;
@@ -313,6 +314,11 @@ export default function MatchupsView({ currentWeek: initialWeek }: MatchupsViewP
         </div>
       </motion.div>
 
+
+      {/* This week's playoff games, featured: the bracket has picked them. */}
+      {isPlayoffWeek && selectedSeason === league?.season && !loadingSeasonData && (
+        <PlayoffGamesCards week={selectedWeek} onOpen={setOpenMatchup} />
+      )}
 
       {/* Matchups Content */}
       {loadingSeasonData ? (
