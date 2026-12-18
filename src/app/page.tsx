@@ -7,7 +7,7 @@ import Avatar from '@/components/ui/Avatar';
 import TeamLink from '@/components/ui/TeamLink';
 import { PageLayout } from '@/components/layout/PageLayout';
 import MatchupDetailModal, { prefetchMatchup, type MatchupTarget } from '@/components/matchup/MatchupDetailModal';
-import GameOfWeekCard from '@/components/matchup/GameOfWeekCard';
+import GameOfWeekCard, { PlayoffGamesCards } from '@/components/matchup/GameOfWeekCard';
 import { StatTile, SectionHeader, StatusPill, WinBar } from '@/components/ui/kit';
 import {
   getLeagueInfo,
@@ -123,23 +123,6 @@ function formatLeagueStatus(status: string): string {
   return map[status] ?? 'Unknown';
 }
 
-/**
- * Sleeper flips a league to post_season as soon as the last regular-season
- * week is scored, days before the first playoff game. Until a playoff week
- * has been scored, the playoffs are still ahead.
- */
-function playoffsUnderway(league: any, nflState: any): boolean {
-  const start = Number(league.settings?.playoff_week_start) || 0;
-  if (!start) return true;
-  const scored = Number(league.settings?.last_scored_leg ?? nflState?.week - 1) || 0;
-  return scored >= start;
-}
-
-function phaseLabel(status: string, league: any, nflState: any): string {
-  if (status === 'post_season') return playoffsUnderway(league, nflState) ? 'playoffs' : 'playoffs start this week';
-  return formatLeagueStatus(status).toLowerCase();
-}
-
 function formatDraftDate(draftId: string | null): string {
   if (!draftId) return 'Not set';
   try { const d = new Date(Number(draftId)); return !isNaN(d.getTime()) ? d.toLocaleDateString() : 'Not set'; }
@@ -162,7 +145,7 @@ function getSeasonContext(league: any, nflState: any): string | null {
     case 'drafting':    return 'Draft in progress.';
     case 'preseason':   return 'Season starting soon.';
     case 'in_season':   return 'Regular season active.';
-    case 'post_season': return playoffsUnderway(league, nflState) ? 'Playoffs underway.' : 'Playoffs start this week.';
+    case 'post_season': return 'Playoffs underway.';
     case 'complete':    return 'Season completed.';
     default:            return null;
   }
@@ -226,7 +209,7 @@ export default function Home() {
   // Odds arrive after the page, so nothing waits on them and the cards render
   // immediately with scores alone.
   useEffect(() => {
-    if (league?.status !== 'in_season') return;
+    if (league?.status !== 'in_season' && league?.status !== 'post_season') return;
     let cancelled = false;
     fetch('/api/matchups/odds')
       .then(r => r.json())
@@ -276,7 +259,7 @@ export default function Home() {
 
         let matchupsData: any[] = [];
         const ew = nflStateData?.season_type === 'regular' ? nflStateData.week : 1;
-        if (ew && leagueData.status === 'in_season') {
+        if (ew && (leagueData.status === 'in_season' || leagueData.status === 'post_season')) {
           try { matchupsData = await getLeagueMatchups(leagueId, ew); } catch {}
         }
 
@@ -405,7 +388,7 @@ export default function Home() {
       : null;
 
   const currentSeason = nflState?.season ?? league?.season ?? '';
-  const headerSubtitle = `Season ${currentSeason}, ${phaseLabel(effectiveStatus, league, nflState)}`;
+  const headerSubtitle = `Season ${currentSeason}, ${formatLeagueStatus(effectiveStatus).toLowerCase()}`;
 
   return (
     <PageLayout
@@ -469,6 +452,8 @@ export default function Home() {
         {league.status === 'in_season' && nflState?.season_type === 'regular' && (
           <GameOfWeekCard onOpen={setOpenMatchup} />
         )}
+        {/* In the playoffs the bracket has picked the games: every one of them is featured. */}
+        {league.status === 'post_season' && <PlayoffGamesCards onOpen={setOpenMatchup} />}
 
         {/* ── The feed ──
             Directly under the stats, so the way into the liveliest part of the
@@ -495,7 +480,7 @@ export default function Home() {
         <TransactionTicker />
 
         {/* ── This Week&apos;s Battles ── */}
-        {league.status === 'in_season' && currentWeekMatchups.length > 0 && (
+        {(league.status === 'in_season' || league.status === 'post_season') && currentWeekMatchups.length > 0 && (
           <section className="lp-surface rounded-2xl p-4 sm:p-5">
             <SectionHeader icon={Swords} title="This Week&apos;s Battles" meta={`Week ${effectiveWeek}`}
               action={
